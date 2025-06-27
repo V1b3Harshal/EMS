@@ -400,10 +400,15 @@ model Document {
   id           String   @id @default(auto()) @map("_id") @db.ObjectId
   filename     String
   data         Bytes
+  size         Int                      // ← new!
   dateCreated  DateTime @default(now())
   userUsername String
-  user         User     @relation("UserDocuments", fields: [userUsername], references: [username], onDelete: Cascade)
+
+  user User @relation("UserDocuments", fields: [userUsername], references: [username], onDelete: Cascade)
+
+  @@index([userUsername])
 }
+
 
 model Announcement {
   id          String   @id @default(auto()) @map("_id") @db.ObjectId

@@ -1,35 +1,38 @@
-import { NextApiRequest, NextApiResponse } from "next";
-import { prisma } from "../../../lib/prisma";
+import { NextApiRequest, NextApiResponse } from 'next';
+import { prisma } from '@/lib/prisma';
+import mime from 'mime-types';
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
-  if (req.method === "GET") {
-    const { id } = req.query;
+  if (req.method !== 'GET') {
+    res.setHeader('Allow', 'GET');
+    return res.status(405).json({ error: 'Method Not Allowed' });
+  }
 
-    // If an ID is provided, handle the download
-    if (id) {
-      try {
-        const document = await prisma.document.findUnique({
-          where: { id: String(id) },
-        });
+  const id = Array.isArray(req.query.id) ? req.query.id[0] : req.query.id;
+  if (!id) {
+    return res.status(400).json({ error: 'ID must be provided' });
+  }
 
-        if (!document) {
-          return res.status(404).json({ error: "Document not found" });
-        }
+  try {
+    const file = await prisma.document.findUnique({
+      where: { id },
+      select: { filename: true, data: true },
+    });
 
-        // Set the appropriate headers for file download
-        res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"); // Adjust the MIME type as needed
-        res.setHeader("Content-Disposition", `attachment; filename="${document.filename}"`);
-
-        // Send the binary data
-        return res.send(document.data); // Assuming document.data is a Buffer
-      } catch (error) {
-        console.error("Error downloading document:", error);
-        return res.status(500).json({ error: "Failed to download document" });
-      }
+    if (!file) {
+      return res.status(404).json({ error: 'Document not found' });
     }
 
-    return res.status(400).json({ error: "ID must be provided" });
-  } else {
-    return res.status(405).json({ error: "Method Not Allowed" });
+    const { filename, data } = file;
+    const mimeType = mime.lookup(filename) || 'application/octet-stream';
+
+    res.setHeader('Content-Type', mimeType);
+    res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+    res.setHeader('Content-Length', data.length);
+
+    return res.status(200).send(data);
+  } catch (err) {
+    console.error('Error retrieving document:', err);
+    return res.status(500).json({ error: 'Failed to retrieve document' });
   }
 }

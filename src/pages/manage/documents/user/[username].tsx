@@ -1,3 +1,4 @@
+//src\pages\manage\documents\user\[username].tsx
 import Head from "next/head";
 import { GetServerSideProps } from "next";
 import { getServerSession } from "next-auth/next";

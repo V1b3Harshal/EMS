@@ -1,45 +1,69 @@
+// src/pages/api/users/deleteUser.ts
+
 import type { NextApiRequest, NextApiResponse } from "next";
 import { prisma } from "@/lib/prisma";
 import { getServerSession } from "next-auth/next";
-import { authOptions } from "../auth/[...nextauth]"; // Import the sendDeleteEmail function
+import { authOptions } from "../auth/[...nextauth]";
+import sendDeleteEmail from "@/lib/sendDeleteEmail";
 
 export default async function handle(
   req: NextApiRequest,
-  res: NextApiResponse,
+  res: NextApiResponse
 ) {
+  // 1) Auth check
   const session = await getServerSession(req, res, authOptions);
   if (!session || session.user.role !== "ADMIN") {
     return res.status(401).json({ message: "Unauthorized" });
   }
+
+  // 2) Method guard
   if (req.method !== "DELETE") {
     return res.status(405).json({ message: "Method Not Allowed" });
   }
 
-  // Extract user data from req body
+  // 3) Validate input
   const { username } = req.body;
+  if (typeof username !== "string" || !username.trim()) {
+    return res.status(400).json({ message: "username is required" });
+  }
 
   try {
-    // Fetch the user's email before deleting
-    const user = await prisma.user.findUnique({
+    // 4) Fetch the user’s email first
+    const userRecord = await prisma.user.findUnique({
       where: { username },
       select: { email: true },
     });
-
-    if (!user) {
+    if (!userRecord) {
       return res.status(404).json({ message: "User not found" });
     }
 
-    // Delete user from database
+    // 5) Remove all UserNotification rows for this user via relation filter
+    await prisma.userNotification.deleteMany({
+      where: {
+        user: {
+          username: username,
+        },
+      },
+    });
+
+    // (If you have other required‐relation tables—e.g. Attendance—do the same here.)
+
+    // 6) Now delete the user
     const deletedUser = await prisma.user.delete({
       where: { username },
     });
 
-    // Send delete email with notification
+    // 7) Optionally email them about the deletion
+    try {
+      await sendDeleteEmail(userRecord.email, username);
+    } catch (emailErr) {
+      console.error("Failed to send deletion email:", emailErr);
+    }
 
+    // 8) Success
     return res.status(200).json(deletedUser);
-  } catch (error) {
-    // Handle case where user doesn't exist or other db error
-    console.error("Failed to delete user:", error);
+  } catch (err) {
+    console.error("Failed to delete user:", err);
     return res.status(500).json({ message: "Failed to delete user" });
   }
 }
