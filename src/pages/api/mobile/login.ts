@@ -2,7 +2,7 @@
 import { NextApiRequest, NextApiResponse } from 'next'
 import Cors from 'nextjs-cors'
 import jwt from 'jsonwebtoken'
-import bcrypt from 'bcrypt'
+import bcrypt from 'bcryptjs'
 import { prisma } from '@/lib/prisma'
 
 const JWT_SECRET = process.env.JWT_SECRET || 'fallback-secret'

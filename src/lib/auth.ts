@@ -1,7 +1,7 @@
 import { prisma } from './prisma';
 import { sendotpEmail } from './email'; // Correct import from the consolidated email module
 import crypto from 'crypto';
-import bcrypt from 'bcrypt';
+import bcrypt from 'bcryptjs';
 import logger from './logger'; // If you're using a logger
 
 const OTP_EXPIRATION_TIME = 10 * 60 * 1000; // 10 minutes
