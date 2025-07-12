@@ -284,6 +284,9 @@ importers:
       recharts:
         specifier: ^2.15.0
         version: 2.15.4(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
+      relative-time-format:
+        specifier: ^1.1.6
+        version: 1.1.6
       sharp:
         specifier: ^0.33.5
         version: 0.33.5

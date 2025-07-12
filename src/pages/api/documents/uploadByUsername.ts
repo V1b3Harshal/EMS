@@ -68,7 +68,6 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       });
 
       bb.on('finish', async () => {
-        // If we’ve already responded (e.g. invalid type / too large), just return:
         if (res.writableEnded) return resolve();
 
         if (!username) {
@@ -81,33 +80,34 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         }
 
         const fileBuffer = Buffer.concat(buffers);
+
         try {
-           const doc = await prisma.document.create({
-               data: {
-                filename,
-                 data: fileBuffer,
-                 userUsername: username,
-               },
-               select: {
-                id: true,
-                 filename: true,
-                 userUsername: true,
-                 dateCreated: true,
-               },
-             });
+          const doc = await prisma.document.create({
+            data: {
+              filename,
+              data: fileBuffer,
+              size: fileBuffer.length, // ✅ FIX: Added size field as required by Prisma schema
+              userUsername: username,
+            },
+            select: {
+              id: true,
+              filename: true,
+              userUsername: true,
+              dateCreated: true,
+            },
+          });
           res.status(200).json(doc);
         } catch (dbErr) {
           console.error('DB error saving document:', dbErr);
           res.status(500).json({ error: 'Database error occurred' });
         }
+
         resolve();
       });
 
       req.pipe(bb);
     });
-
   } catch (err) {
-    // If something unexpected leaks out:
     console.error('Unexpected upload error:', err);
     if (!res.writableEnded) {
       res.status(500).json({ error: 'Internal server error' });
