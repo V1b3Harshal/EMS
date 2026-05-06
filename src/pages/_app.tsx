@@ -28,9 +28,12 @@ TimeAgo.addLocale(en);
 
 import SEO from "@/components/SEO";
 
+import GlobalLoader from "@/components/GlobalLoader";
+
 function App({ Component, pageProps }: AppProps) {
   return (
     <div className={`${fontSans.variable} ${fontMono.variable} font-sans antialiased`}>
+      <GlobalLoader />
       <SEO />
 
       <SessionProvider session={pageProps.session}>
