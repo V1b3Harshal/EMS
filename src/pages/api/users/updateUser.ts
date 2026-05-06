@@ -148,7 +148,7 @@ export default async function handle(req: NextApiRequest, res: NextApiResponse) 
   }
 
   try {
-    const user = await getProxyUser(req);
+    const user = await getProxyUser(req, res);
     if (!user || !ALLOWED_ROLES.includes(user.role as string)) {
       return res.status(401).json({ message: "Unauthorized" });
     }

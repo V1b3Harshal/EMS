@@ -89,7 +89,7 @@ const handler = async (req: NextApiRequest, res: NextApiResponse) => {
 
   try {
     // Validate session via Proxy
-    const sessionUser = await getProxyUser(req);
+    const sessionUser = await getProxyUser(req, res);
     if (!sessionUser) {
       return res.status(401).json({ message: "Unauthorized" });
     }

@@ -10,7 +10,7 @@ export default async function handle(
   res: NextApiResponse
 ) {
   // 1) Auth check
-  const user = await getProxyUser(req);
+  const user = await getProxyUser(req, res);
   if (!user || (user.role !== "ADMIN" && user.role !== "HR")) {
     return res.status(401).json({ message: "Unauthorized" });
   }

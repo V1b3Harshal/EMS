@@ -19,7 +19,7 @@ export const config = {
 };
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
-  const user = await getProxyUser(req);
+  const user = await getProxyUser(req, res);
   if (!user) return res.status(401).json({ message: "Unauthorized" });
 
   if (req.method === "GET") {

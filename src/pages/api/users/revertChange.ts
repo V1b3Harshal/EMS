@@ -10,7 +10,7 @@ export default async function revertChange(req: NextApiRequest, res: NextApiResp
       return res.status(405).json({ message: "Method Not Allowed" });
     }
 
-    const user = await getProxyUser(req);
+    const user = await getProxyUser(req, res);
     if (!user || user.role !== "ADMIN") {
       return res.status(401).json({ message: "Unauthorized" });
     }
