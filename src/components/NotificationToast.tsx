@@ -77,13 +77,14 @@ export function AnimatedNotificationToast({
             </div>
 
             {/* Close Button */}
-            <button
+            <span
               onClick={handleCloseClick}
-              className="text-xs font-medium text-blue-500 hover:text-blue-600 transition-colors"
+              className="text-[0.6rem] font-black uppercase tracking-widest text-primary hover:text-primary/70 transition-colors cursor-pointer p-2"
               aria-label="Close notification"
+              role="button"
             >
-              Close
-            </button>
+              Dismiss
+            </span>
           </div>
         </motion.div>
       )}

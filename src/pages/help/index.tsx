@@ -3,9 +3,9 @@ import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { GetServerSideProps } from "next";
 import { getServerSession } from "next-auth/next";
-import { authOptions } from "../api/auth/[...nextauth]";
+import { authOptions } from "@/lib/auth-config";
 import { Ticket } from "@prisma/client";
-import GreenButton from "@/components/GreenButton";
+import { Button } from "@/components/ui/button";
 import TicketList from "@/components/TicketList";
 import { Icon } from "@iconify/react";
 
@@ -23,7 +23,7 @@ export default function Help({ tickets }: Props) {
         <div className="flex justify-between">
           <h1 className="text-4xl font-semibold">Help</h1>
           <Link scroll={false} href="/help/new">
-            <GreenButton>New Ticket</GreenButton>
+            <Button className="bg-emerald-500 hover:bg-emerald-600 text-white rounded-full px-6">New Ticket</Button>
           </Link>
         </div>
         {tickets.length == 0 ? (

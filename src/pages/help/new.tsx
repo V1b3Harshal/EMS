@@ -9,9 +9,8 @@ import { Button } from "@/components/ui/button"; // shadcn UI Button
 import { Input } from "@/components/ui/input"; // shadcn UI Input
 import { Textarea } from "@/components/ui/textarea"; // shadcn UI Textarea
 import { ArrowRight } from "lucide-react"; // Lucide-react icon
-import { ToastContainer, toast } from "react-toastify"; // react-toastify for toasts
-import "react-toastify/dist/ReactToastify.css"; // react-toastify styles
-import BackButton from "@/components/BackButton"; // Custom BackButton component
+import { sileo } from "sileo";
+import BackButton from "@/components/BackButton";
 
 export default function NewTicket() {
   const [loading, setLoading] = useState(false); // State for loading indicator
@@ -28,7 +27,10 @@ export default function NewTicket() {
 
     // Validate form fields
     if (!subject || !description) {
-      toast.error("Please fill out both the subject and description.");
+      sileo.error({
+        title: "Incomplete Protocol",
+        description: "Please specify both subject and description to initialize the ticket."
+      });
       return;
     }
 
@@ -46,11 +48,17 @@ export default function NewTicket() {
         throw new Error(errorData.message || "Failed to create ticket."); // Throw error if response is not ok
       }
 
-   
+      sileo.success({
+        title: "Ticket Initialized",
+        description: "Your assistance request has been queued for review."
+      });
       await router.push("/help"); // Redirect to help page
     } catch (error: any) {
       console.error("Error creating ticket:", error);
-  
+      sileo.error({
+        title: "Ticket Failure",
+        description: error.message || "Failed to synchronize ticket with central registry."
+      });
     } finally {
       setLoading(false); // Stop loading
     }
@@ -143,9 +151,6 @@ export default function NewTicket() {
             </Button>
           </form>
         </div>
-
-        {/* Toast Notifications */}
-        <ToastContainer position="top-right" autoClose={3000} hideProgressBar />
       </div>
     </>
   );

@@ -3,7 +3,7 @@
 import WebSocket, { WebSocketServer } from 'ws'
 import { NextApiRequest, NextApiResponse } from 'next'
 import { getServerSession } from 'next-auth/next'
-import { authOptions } from './auth/[...nextauth]'
+import { authOptions } from "@/lib/auth-config"
 import { prisma } from '@/lib/prisma'
 import { IncomingMessage } from 'http'
 import cookie from 'cookie' // Import cookie parsing library
@@ -48,12 +48,12 @@ const wsHandler = async (req: NextApiRequest, res: NextApiResponse) => {
       })
       console.log('Session retrieved:', session)
 
-      // Allow only HR/ADMIN to connect
-      if (!session || !['HR', 'ADMIN'].includes(session.user?.role)) {
-        console.log('Unauthorized WebSocket connection attempt')
-        socket.write('HTTP/1.1 401 Unauthorized\r\n\r\n')
-        socket.destroy()
-        return
+      // Allow authenticated users to connect
+      if (!session) {
+        console.log('Unauthenticated WebSocket connection attempt');
+        socket.write('HTTP/1.1 401 Unauthorized\r\n\r\n');
+        socket.destroy();
+        return;
       }
 
       // Complete the upgrade process
@@ -84,7 +84,13 @@ const wsHandler = async (req: NextApiRequest, res: NextApiResponse) => {
         )
 
         if (parsedMessage.type === 'request-all-attendance') {
-          console.log('Received request for attendance data')
+          // Strict Role Validation for Administrative Data
+          if (!['HR', 'ADMIN'].includes(session.user?.role)) {
+            ws.send(JSON.stringify({ type: 'error', message: 'Unauthorized: Administrative privileges required' }));
+            return;
+          }
+
+          console.log('Received request for attendance data');
           try {
             const allAttendance = await prisma.attendance.findMany({
               include: {

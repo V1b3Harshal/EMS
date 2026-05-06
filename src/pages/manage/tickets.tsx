@@ -3,7 +3,7 @@ import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { GetServerSideProps } from "next";
 import { getServerSession } from "next-auth/next";
-import { authOptions } from "../api/auth/[...nextauth]";
+import { authOptions } from "@/lib/auth-config";
 import { Ticket } from "@prisma/client";
 import TicketList from "@/components/TicketList";
 import { useState } from "react";

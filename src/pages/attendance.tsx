@@ -1,61 +1,47 @@
 // pages/attendance.tsx
 import React, { useState, useEffect, useCallback, useRef } from 'react'
 import { GetServerSidePropsContext } from 'next'
-import { getServerSession } from 'next-auth/next'
-import isMobileDevice from 'is-mobile'
-import { authOptions } from "./api/auth/[...nextauth]"
 import { prisma } from '@/lib/prisma'
-
-import MobileAttendanceLayout from '@/components/attendancelayout'
+import Head from 'next/head'
 import { MobileAttendanceMarking } from '@/components/Attendance'
 import MobileAttendanceDetails from '@/components/AttendanceDetails'
-
 import { Attendance } from '@prisma/client'
+import { Icon } from '@iconify/react'
+import { getProxyUser } from '@/lib/auth'
 
 interface AttendancePageProps {
   initialAttendanceRecords: Attendance[]
-  todayRecord: Attendance | null  // or 'Attendance | null' from your DB
+  todayRecord: Attendance | null
   user: {
     firstName: string
     lastName: string
     username: string
   } | null
-  isMobile: boolean
+  geofences: any[]
 }
 
-export default function AttendanceMobilePage({
+export default function AttendancePage({
   initialAttendanceRecords,
   todayRecord,
   user,
-  isMobile,
+  geofences,
 }: AttendancePageProps) {
-  const [attendanceUpdates, setAttendanceUpdates] =
-    useState<Attendance[]>(initialAttendanceRecords)
-
+  const [attendanceUpdates, setAttendanceUpdates] = useState<Attendance[]>(initialAttendanceRecords)
   const ws = useRef<WebSocket | null>(null)
 
   const handleAttendanceMarked = useCallback(() => {
-    console.log('Attendance marked (WebSocket should update)')
+    // Logic to refresh or handle post-marking
   }, [])
 
-  // Initialize WebSocket if on mobile (optional logic)
   useEffect(() => {
-    if (!isMobile) return
-
     const protocol = window.location.protocol === 'https:' ? 'wss' : 'ws'
     ws.current = new WebSocket(`${protocol}://${window.location.host}/api/socket`)
-
-    ws.current.onopen = () => {
-      console.log('WebSocket connection opened')
-    }
 
     ws.current.onmessage = (event) => {
       try {
         const attendanceData: Attendance = JSON.parse(event.data)
         setAttendanceUpdates((prevUpdates) => {
-          const existingIndex = prevUpdates.findIndex(
-            (item) => item.id === attendanceData.id
-          )
+          const existingIndex = prevUpdates.findIndex((item) => item.id === attendanceData.id)
           if (existingIndex > -1) {
             const newUpdates = [...prevUpdates]
             newUpdates[existingIndex] = attendanceData
@@ -70,135 +56,107 @@ export default function AttendanceMobilePage({
       }
     }
 
-    ws.current.onclose = () => {
-      console.log('WebSocket connection closed')
-    }
-
-    ws.current.onerror = (error) => {
-      console.error('WebSocket error:', error)
-    }
-
     return () => {
-      if (
-        ws.current &&
-        (ws.current.readyState === WebSocket.OPEN ||
-          ws.current.readyState === WebSocket.CONNECTING)
-      ) {
-        ws.current.close()
-      }
+      if (ws.current?.readyState === WebSocket.OPEN) ws.current.close()
     }
-  }, [isMobile])
+  }, [])
 
-  // Render
   return (
-    <MobileAttendanceLayout>
-      {!isMobile ? (
-        <div className="mt-6 p-4 rounded-md bg-zinc-800 border border-zinc-700 text-center">
-          <h2 className="text-xl font-semibold text-red-400 mb-2">
-            This page is only accessible on a smartphone!
-          </h2>
-          <p className="text-zinc-300">
-            Please open this application on your mobile device to record attendance.
-          </p>
+    <div className="space-y-10 animate-in fade-in duration-500">
+      <Head>
+        <title>EMS | Attendance</title>
+      </Head>
+
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-4xl font-black tracking-tighter">My Attendance</h1>
+          <p className="text-muted-foreground font-medium">Manage your daily shift presence and review history.</p>
         </div>
-      ) : (
-        <div className="space-y-6">
+      </div>
+
+      <div className="grid lg:grid-cols-12 gap-8 items-start">
+        <div className="lg:col-span-4 lg:sticky lg:top-10">
           {user && (
             <MobileAttendanceMarking
               username={user.username}
-              /**
-               * IMPORTANT FIX:
-               * If 'todayRecord' happens to be undefined, pass null instead.
-               * That way we never pass undefined to the hook/component.
-               */
-              todayRecord={todayRecord ?? null}
               onAttendanceMarked={handleAttendanceMarked}
             />
           )}
+          
+          <div className="mt-8 bg-muted/20 rounded-[2.5rem] p-8 border border-border space-y-4">
+             <div className="flex items-center gap-3">
+                <Icon icon="ph:info-bold" className="text-primary text-xl" />
+                <h4 className="font-black text-sm uppercase tracking-widest">Shift Guidelines</h4>
+             </div>
+             <ul className="space-y-2 text-xs font-medium text-muted-foreground leading-relaxed">
+               <li>• Shifts start at 9:00 AM. Arrival after 10:00 AM is marked Late.</li>
+               <li>• Early checkout before 5:00 PM requires approval.</li>
+               <li>• Ensure GPS is enabled for accurate marking.</li>
+             </ul>
+          </div>
+        </div>
 
+        <div className="lg:col-span-8">
           <MobileAttendanceDetails
             attendanceRecords={attendanceUpdates}
             userName={user?.username || ''}
+            geofences={geofences}
           />
         </div>
-      )}
-    </MobileAttendanceLayout>
+      </div>
+    </div>
   )
 }
 
 export async function getServerSideProps(context: GetServerSidePropsContext) {
-  // 1. Check if user is logged in
-  const session = await getServerSession(context.req, context.res, authOptions)
-  if (!session?.user?.username) {
-    return {
-      redirect: {
-        destination: '/',
-        permanent: false,
+  const userFromProxy = await getProxyUser(context.req);
+  const username = userFromProxy?.username || '';
+
+  if (!username) {
+    // This should theoretically never happen due to proxy.ts protection
+    return { redirect: { destination: '/auth/signin', permanent: false } };
+  }
+
+  const [attendanceRecords, todayRecord, user, geofences] = await Promise.all([
+    prisma.attendance.findMany({
+      where: { userUsername: username },
+      orderBy: { date: 'desc' },
+    }),
+    prisma.attendance.findFirst({
+      where: {
+        userUsername: username,
+        date: {
+          gte: startOfDay(new Date()),
+          lt: endOfDay(new Date()),
+        },
       },
-    }
-  }
-
-  // 2. Use is-mobile to detect if user is on a mobile device
-  const userAgent = context.req.headers['user-agent'] || ''
-  const isMobile = isMobileDevice({ ua: userAgent })
-
-  let attendanceRecords: Attendance[] = []
-  let todayRecord: Attendance | null = null
-  let user = null
-
-  if (isMobile) {
-    try {
-      // All records
-      attendanceRecords = await prisma.attendance.findMany({
-        where: {
-          userUsername: session.user.username,
-        },
-        orderBy: {
-          date: 'desc',
-        },
-      })
-
-      // Example logic to find "today's" record
-      const startOfDay = new Date()
-      startOfDay.setHours(0, 0, 0, 0)
-
-      const endOfDay = new Date(startOfDay)
-      endOfDay.setDate(endOfDay.getDate() + 1)
-
-      todayRecord = await prisma.attendance.findFirst({
-        where: {
-          userUsername: session.user.username,
-          date: {
-            gte: startOfDay,
-            lt: endOfDay,
-          },
-        },
-        orderBy: {
-          date: 'desc',
-        },
-      })
-
-      user = await prisma.user.findUnique({
-        where: {
-          username: session.user.username,
-        },
-        select: {
-          firstName: true,
-          lastName: true,
-          username: true,
-        },
-      })
-    } catch (error) {
-      console.error('Error fetching attendance data:', error)
-    }
-  }
+      orderBy: { date: 'desc' },
+    }),
+    prisma.user.findUnique({
+      where: { username: username },
+      select: { firstName: true, lastName: true, username: true },
+    }),
+    prisma.geofence.findMany(),
+  ])
 
   return {
     props: {
-      isMobile,
       initialAttendanceRecords: JSON.parse(JSON.stringify(attendanceRecords)),
       todayRecord: todayRecord ? JSON.parse(JSON.stringify(todayRecord)) : null,
       user: user || null,
+      geofences: JSON.parse(JSON.stringify(geofences)),
     },
   }
+}
+
+function startOfDay(date: Date) {
+  const d = new Date(date);
+  d.setHours(0, 0, 0, 0);
+  return d;
+}
+
+function endOfDay(date: Date) {
+  const d = new Date(date);
+  d.setHours(23, 59, 59, 999);
+  return d;
 }

@@ -1,6 +1,8 @@
+// src/components/ForgotPasswordModal.tsx
 import { useState, FormEvent } from "react";
 import { Icon } from "@iconify/react";
-import { CircularProgress } from "@mui/material";
+import { motion, AnimatePresence } from "framer-motion";
+import { cn } from "@/lib/utils";
 
 interface ForgotPasswordModalProps {
   visible: boolean;
@@ -34,10 +36,10 @@ export function ForgotPasswordModal({ visible, onClose }: ForgotPasswordModalPro
 
       if (response.ok) {
         setStep("otp");
-        setMessage("OTP sent to your registered email. Please check your inbox.");
+        setMessage("OTP sent to your registered email.");
       } else {
         const data = await response.json();
-        setError(data.message || "Failed to send OTP. Please try again.");
+        setError(data.message || "Failed to send OTP.");
       }
     } catch (error) {
       setError("An error occurred. Please try again.");
@@ -61,10 +63,10 @@ export function ForgotPasswordModal({ visible, onClose }: ForgotPasswordModalPro
 
       if (response.ok) {
         setStep("newPassword");
-        setMessage("OTP verified successfully! You can now reset your password.");
+        setMessage("OTP verified successfully!");
       } else {
         const data = await response.json();
-        setError(data.message || "Invalid or expired OTP. Please try again.");
+        setError(data.message || "Invalid or expired OTP.");
       }
     } catch (error) {
       setError("An error occurred. Please try again.");
@@ -93,14 +95,14 @@ export function ForgotPasswordModal({ visible, onClose }: ForgotPasswordModalPro
       });
 
       if (response.ok) {
-        setMessage("Password reset successfully! You can now sign in with your new password.");
+        setMessage("Password reset successfully! Redirecting...");
         setTimeout(() => {
           onClose();
           resetState();
         }, 3000);
       } else {
         const data = await response.json();
-        setError(data.message || "Failed to reset password. Please try again.");
+        setError(data.message || "Failed to reset password.");
       }
     } catch (error) {
       setError("An error occurred. Please try again.");
@@ -119,129 +121,172 @@ export function ForgotPasswordModal({ visible, onClose }: ForgotPasswordModalPro
     setError("");
   }
 
-  if (!visible) return null;
-
   return (
-    <div className="fixed inset-0 bg-black bg- bg-opacity-50 flex items-center justify-center z-50">
-      <div className="bg-white bg-opacity-75 rounded-lg p-8 max-w-md w-full">
-        <h2 className="text-2xl font-bold mb-6">Forgot Password</h2>
-        {step === "username" && (
-          <form onSubmit={handleForgotPassword} className="space-y-4">
-            <div>
-              <label htmlFor="forgot-username" className="block text-sm font-medium text-gray-700">
-                Username
-              </label>
-              <input
-                id="forgot-username"
-                type="text"
-                value={username}
-                onChange={(e: React.ChangeEvent<HTMLInputElement>) => setUsername(e.target.value)}
-                required
-                className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm"
-              />
+    <AnimatePresence>
+      {visible && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={onClose}
+            className="absolute inset-0 bg-black/60 backdrop-blur-sm"
+          />
+          <motion.div
+            initial={{ opacity: 0, scale: 0.95, y: 20 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.95, y: 20 }}
+            className="relative w-full max-w-md overflow-hidden rounded-[2.5rem] bg-card border border-border shadow-2xl p-10 space-y-8"
+          >
+            <div className="space-y-2">
+              <h2 className="text-3xl font-black tracking-tighter">Security Reset</h2>
+              <p className="text-xs font-black uppercase tracking-widest text-muted-foreground">Recover your personnel access</p>
             </div>
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full flex justify-center py-2 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:opacity-50"
-            >
-              {loading ? <CircularProgress size={24} /> : "Send OTP"}
-            </button>
-          </form>
-        )}
-        {step === "otp" && (
-          <form onSubmit={handleVerifyOtp} className="space-y-4">
-            <div>
-              <label htmlFor="otp" className="block text-sm font-medium text-gray-700">
-                OTP
-              </label>
-              <input
-                id="otp"
-                type="text"
-                value={otp}
-                onChange={(e: React.ChangeEvent<HTMLInputElement>) => setOtp(e.target.value)}
-                required
-                className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm"
-              />
-            </div>
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full flex justify-center py-2 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:opacity-50"
-            >
-              {loading ? <CircularProgress size={24} /> : "Verify OTP"}
-            </button>
-          </form>
-        )}
-        {step === "newPassword" && (
-          <form onSubmit={handlePasswordReset} className="space-y-4">
-            <div>
-              <label htmlFor="new-password" className="block text-sm font-medium text-gray-700">
-                New Password
-              </label>
-              <div className="mt-1 relative rounded-md shadow-sm">
-                <input
-                  id="new-password"
-                  type={passwordVisible ? "text" : "password"}
-                  value={newPassword}
-                  onChange={(e: React.ChangeEvent<HTMLInputElement>) => setNewPassword(e.target.value)}
-                  required
-                  className="block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm"
-                />
-                <div className="absolute inset-y-0 right-0 pr-3 flex items-center">
-                  <button
-                    type="button"
-                    className="text-gray-400 hover:text-gray-500 focus:outline-none focus:text-gray-500"
-                    onClick={() => setPasswordVisible(!passwordVisible)}
-                  >
-                    <Icon icon={passwordVisible ? "ph:eye-slash-bold" : "ph:eye-bold"} className="h-5 w-5" />
-                  </button>
-                </div>
+
+            {error && (
+              <div className="p-4 rounded-2xl bg-destructive/10 border border-destructive/20 text-destructive text-[0.7rem] font-black uppercase tracking-widest flex items-center gap-3">
+                 <Icon icon="ph:warning-circle-bold" className="text-lg" />
+                 {error}
               </div>
-            </div>
-            <div>
-              <label htmlFor="confirm-password" className="block text-sm font-medium text-gray-700">
-                Confirm Password
-              </label>
-              <div className="mt-1 relative rounded-md shadow-sm">
-                <input
-                  id="confirm-password"
-                  type={confirmPasswordVisible ? "text" : "password"}
-                  value={confirmPassword}
-                  onChange={(e: React.ChangeEvent<HTMLInputElement>) => setConfirmPassword(e.target.value)}
-                  required
-                  className="block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm"
-                />
-                <div className="absolute inset-y-0 right-0 pr-3 flex items-center">
-                  <button
-                    type="button"
-                    className="text-gray-400 hover:text-gray-500 focus:outline-none focus:text-gray-500"
-                    onClick={() => setConfirmPasswordVisible(!confirmPasswordVisible)}
-                  >
-                    <Icon icon={confirmPasswordVisible ? "ph:eye-slash-bold" : "ph:eye-bold"} className="h-5 w-5" />
-                  </button>
-                </div>
+            )}
+
+            {message && (
+              <div className="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 text-[0.7rem] font-black uppercase tracking-widest flex items-center gap-3">
+                 <Icon icon="ph:check-circle-bold" className="text-lg" />
+                 {message}
               </div>
-            </div>
+            )}
+
+            {step === "username" && (
+              <form onSubmit={handleForgotPassword} className="space-y-6">
+                <div className="space-y-2">
+                  <label htmlFor="forgot-username" className="text-[0.65rem] font-black uppercase tracking-widest ml-2">Username ID</label>
+                  <input
+                    id="forgot-username"
+                    type="text"
+                    value={username}
+                    onChange={(e) => setUsername(e.target.value)}
+                    required
+                    placeholder="e.g. jdoe_admin"
+                    className="w-full h-14 rounded-2xl bg-muted/10 border border-border px-6 text-sm font-medium focus:ring-2 focus:ring-primary/20 outline-none transition-all"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="w-full h-14 rounded-2xl bg-primary text-white text-xs font-black uppercase tracking-[0.2em] shadow-xl shadow-primary/20 hover:scale-[1.02] active:scale-95 transition-all disabled:opacity-50 flex items-center justify-center gap-3"
+                >
+                  {loading ? (
+                    <Icon icon="ph:spinner-gap-bold" className="text-2xl animate-spin" />
+                  ) : (
+                    <>
+                      <span>Generate OTP</span>
+                      <Icon icon="ph:paper-plane-tilt-bold" className="text-lg" />
+                    </>
+                  )}
+                </button>
+              </form>
+            )}
+
+            {step === "otp" && (
+              <form onSubmit={handleVerifyOtp} className="space-y-6">
+                <div className="space-y-2">
+                  <label htmlFor="otp" className="text-[0.65rem] font-black uppercase tracking-widest ml-2">Verification Code</label>
+                  <input
+                    id="otp"
+                    type="text"
+                    value={otp}
+                    onChange={(e) => setOtp(e.target.value)}
+                    required
+                    placeholder="6-digit code"
+                    className="w-full h-14 rounded-2xl bg-muted/10 border border-border px-6 text-center text-xl font-black tracking-[1em] focus:ring-2 focus:ring-primary/20 outline-none transition-all"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="w-full h-14 rounded-2xl bg-primary text-white text-xs font-black uppercase tracking-[0.2em] shadow-xl shadow-primary/20 hover:scale-[1.02] active:scale-95 transition-all disabled:opacity-50 flex items-center justify-center gap-3"
+                >
+                  {loading ? (
+                    <Icon icon="ph:spinner-gap-bold" className="text-2xl animate-spin" />
+                  ) : (
+                    <>
+                      <span>Authorize Access</span>
+                      <Icon icon="ph:shield-check-bold" className="text-lg" />
+                    </>
+                  )}
+                </button>
+              </form>
+            )}
+
+            {step === "newPassword" && (
+              <form onSubmit={handlePasswordReset} className="space-y-6">
+                <div className="space-y-4">
+                  <div className="space-y-2">
+                    <label className="text-[0.65rem] font-black uppercase tracking-widest ml-2">New Secret Matrix</label>
+                    <div className="relative">
+                      <input
+                        type={passwordVisible ? "text" : "password"}
+                        value={newPassword}
+                        onChange={(e) => setNewPassword(e.target.value)}
+                        required
+                        className="w-full h-14 rounded-2xl bg-muted/10 border border-border px-6 text-sm font-medium focus:ring-2 focus:ring-primary/20 outline-none transition-all"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setPasswordVisible(!passwordVisible)}
+                        className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-primary transition-colors"
+                      >
+                        <Icon icon={passwordVisible ? "ph:eye-slash-bold" : "ph:eye-bold"} className="text-xl" />
+                      </button>
+                    </div>
+                  </div>
+                  <div className="space-y-2">
+                    <label className="text-[0.65rem] font-black uppercase tracking-widest ml-2">Confirm Matrix</label>
+                    <div className="relative">
+                      <input
+                        type={confirmPasswordVisible ? "text" : "password"}
+                        value={confirmPassword}
+                        onChange={(e) => setConfirmPassword(e.target.value)}
+                        required
+                        className="w-full h-14 rounded-2xl bg-muted/10 border border-border px-6 text-sm font-medium focus:ring-2 focus:ring-primary/20 outline-none transition-all"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setConfirmPasswordVisible(!confirmPasswordVisible)}
+                        className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-primary transition-colors"
+                      >
+                        <Icon icon={confirmPasswordVisible ? "ph:eye-slash-bold" : "ph:eye-bold"} className="text-xl" />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="w-full h-14 rounded-2xl bg-primary text-white text-xs font-black uppercase tracking-[0.2em] shadow-xl shadow-primary/20 hover:scale-[1.02] active:scale-95 transition-all disabled:opacity-50 flex items-center justify-center gap-3"
+                >
+                  {loading ? (
+                    <Icon icon="ph:spinner-gap-bold" className="text-2xl animate-spin" />
+                  ) : (
+                    <>
+                      <span>Commit Password</span>
+                      <Icon icon="ph:lock-key-bold" className="text-lg" />
+                    </>
+                  )}
+                </button>
+              </form>
+            )}
+
             <button
-              type="submit"
-              disabled={loading}
-              className="w-full flex justify-center py-2 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:opacity-50"
+              onClick={onClose}
+              className="w-full py-2 text-[0.6rem] font-black uppercase tracking-[0.3em] text-muted-foreground hover:text-primary transition-colors"
             >
-              {loading ? <CircularProgress size={24} /> : "Reset Password"}
+              Cancel Synchronization
             </button>
-          </form>
-        )}
-        {message && <p className="mt-4 text-sm text-green-600">{message}</p>}
-        {error && <p className="mt-4 text-sm text-red-600">{error}</p>}
-        <button
-          onClick={onClose}
-          className="mt-6 w-full flex justify-center py-2 px-4 border border-gray-300 rounded-md shadow-sm text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500"
-        >
-          Close
-        </button>
-      </div>
-    </div>
+          </motion.div>
+        </div>
+      )}
+    </AnimatePresence>
   );
 }
-

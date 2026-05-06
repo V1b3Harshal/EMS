@@ -1,8 +1,7 @@
 // pages/api/notifications/index.ts
 import { NextApiRequest, NextApiResponse } from "next";
 import { prisma } from "@/lib/prisma";
-import { getServerSession } from "next-auth/next";
-import { authOptions } from "../auth/[...nextauth]";
+import { getProxyUser } from "@/lib/auth";
 import { Prisma } from "@prisma/client";
 
 // 1) Define a type for userNotification + relation
@@ -15,14 +14,14 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     return res.status(405).json({ message: "Method not allowed" });
   }
 
-  const session = await getServerSession(req, res, authOptions);
-  if (!session) {
+  const sessionUser = await getProxyUser(req);
+  if (!sessionUser) {
     return res.status(401).json({ message: "Unauthorized" });
   }
 
-  const userRole = session.user.role; // e.g. "EMPLOYEE"
-  const userId = session.user.id;
-  const username = session.user.username;
+  const userRole = sessionUser.role; // e.g. "EMPLOYEE"
+  const userId = sessionUser.id;
+  const username = sessionUser.username;
   const onlyUnread = req.query.onlyUnread === "true";
 
   try {
@@ -39,7 +38,6 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         { roleTargets: { has: "EVERYONE" } },
         { recipientUsername: username },
         { roleTargets: { equals: [] } },
-        { roleTargets: { equals: null } },
       ],
     };
 

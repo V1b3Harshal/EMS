@@ -1,488 +1,256 @@
+// src/pages/add-New-Employee/index.tsx
 "use client";
 
-import React, { useState, useCallback, useEffect } from "react";
+import React, { useState, useEffect } from "react";
+import Head from "next/head";
 import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { motion, AnimatePresence } from "framer-motion";
+import { Icon } from "@iconify/react";
+import { useForm, FormProvider } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import {
-  UserCircleIcon,
-  BriefcaseIcon,
-  AcademicCapIcon,
-  DocumentPlusIcon,
-} from "@heroicons/react/24/outline";
+import { cn } from "@/lib/utils";
+import { sileo } from "sileo";
 
 import PersonalInfoForm from "@/components/add-New-Employee/PersonalInfoForm";
 import JobDetailsForm from "@/components/add-New-Employee/JobDetailsForm";
-import QualificationsForm, {
-  QualificationsFormData,
-} from "@/components/add-New-Employee/QualificationsForm";
-import DocumentsForm, {
-  UploadedDocuments,
-  UploadedDocument,
-} from "@/components/add-New-Employee/DocumentsForm";
+import QualificationsForm from "@/components/add-New-Employee/QualificationsForm";
+import DocumentsForm from "@/components/add-New-Employee/DocumentsForm";
 
-import {
-  validatePersonalInfo,
-  validateJobDetails,
-  validateQualifications,
-  validateDocuments,
-} from "@/utils/validations";
+import { onboardingSchema, OnboardingData, addressSchema } from "@/utils/onboarding-schema";
+import { flattenToFormData } from "@/utils/fusion-file-utils";
+import * as z from "zod";
 
-// Import shadcn/ui dialog and progress
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-} from "@/components/ui/dialog";
-import { Progress } from "@/components/ui/progress";
+export type Address = z.infer<typeof addressSchema>;
+export type CreateUserFormData = OnboardingData;
 
-// 1. Define the Address interface (proper model shape)
-export interface Address {
-  flat: string;
-  street: string;
-  landmark: string;
-  city: string;
-  district: string;
-  state: string;
-  pin: string;
-}
-
-// 2. CreateUserFormData now uses Address objects for addresses
-export interface CreateUserFormData {
-  firstName: string;
-  middleName: string;
-  lastName: string;
-  email: string;
-  phoneNumber: string;
-  dob: string;
-  // Residential & Permanent addresses as proper objects
-  residentialAddress: Address;
-  permanentAddress: Address;
-  nationality: string;
-  gender: string;
-  bloodGroup: string;
-  role: string;
-  department: string;
-  position: string;
-  workLocation: string;
-  employmentType: string;
-  joiningDate: string;
-  emergencyContacts: any[];
-  qualifications: QualificationsFormData["qualifications"];
-  experiences: any[];
-  certifications: any[];
-  documents: UploadedDocuments;
-  profileImageUrl: string;
-  avatarImageUrl: string;
-  // Used for "Same as Residential" checkbox
-  sameAsResidential?: boolean;
-}
+const STEPS = [
+  { id: "personal", label: "Identity", icon: "ph:user-circle-bold", desc: "Profile" },
+  { id: "job", label: "Assignment", icon: "ph:briefcase-bold", desc: "Role" },
+  { id: "qualifications", label: "Credentials", icon: "ph:student-bold", desc: "Expertise" },
+  { id: "documents", label: "Archives", icon: "ph:folders-bold", desc: "Artifacts" },
+];
 
 export default function CreateUserPage() {
   const router = useRouter();
   const { data: session, status } = useSession();
-
-  // Notification states
-  const [successMessage, setSuccessMessage] = useState<string | null>(null);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
-
-  // Submission states
+  const [activeStep, setActiveStep] = useState(0);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [progress, setProgress] = useState(0);
 
-  // Authorization logic
-  const allowedRoles = ["ADMIN"];
+  const methods = useForm<OnboardingData>({
+    resolver: zodResolver(onboardingSchema),
+    mode: "onChange",
+    defaultValues: {
+      firstName: "", lastName: "", email: "", phoneNumber: "", dob: "",
+      residentialAddress: { flat: "", street: "", landmark: "", city: "", district: "", state: "", pin: "" },
+      permanentAddress: { flat: "", street: "", landmark: "", city: "", district: "", state: "", pin: "" },
+      sameAsResidential: false,
+      emergencyContacts: [],
+      qualifications: [],
+      experiences: [],
+      department: "",
+      position: "",
+      role: "EMPLOYEE",
+      workLocation: "",
+      employmentType: "",
+      joiningDate: new Date().toISOString().split('T')[0],
+      documents: {},
+    }
+  });
+
+  const { handleSubmit, trigger, reset, setValue, formState: { errors } } = methods;
+
   useEffect(() => {
-    if (status !== "loading" && (!session || !session.user || !allowedRoles.includes(session.user.role))) {
+    if (status !== "loading" && (!session || (session.user.role !== "ADMIN" && session.user.role !== "HR"))) {
       router.push("/unauthorized");
     }
   }, [session, status, router]);
 
-  const [activeTab, setActiveTab] = useState("personal");
-
-  // Initialize UploadedDocuments with all categories as empty arrays
-  const initialUploadedDocuments: UploadedDocuments = {
-    aadhaar_card: [],
-    pan_card: [],
-    passport: [],
-    voter_id: [],
-    driving_license: [],
-    other_identity_documents: [],
-    tenth_marksheet: [],
-    twelfth_marksheet: [],
-    graduation_degree: [],
-    masters_degree: [],
-    postgraduate_degree: [],
-    diploma_certificate: [],
-    educational_transcript: [],
-    other_educational_documents: [],
-    resume: [],
-    previous_employment_certificate: [],
-    experience_letter: [],
-    relieving_letter: [],
-    salary_slip: [],
-    offer_letter: [],
-    appointment_letter: [],
-    employment_contract: [],
-    other_employment_documents: [],
-    professional_certifications: [],
-    language_certifications: [],
-    technical_certifications: [],
-    industry_specific_certifications: [],
-    other_certifications: [],
-    utility_bill: [],
-    rental_agreement: [],
-    bank_statement: [],
-    passport_copy: [],
-    ration_card: [],
-    lease_agreement: [],
-    other_address_proof: [],
-    portfolio: [],
-    project_documents: [],
-    skill_certificates: [],
-    training_completion_certificates: [],
-    other_skills_documents: [],
-    form_16: [],
-    it_return: [],
-    bank_passbook: [],
-    canceled_cheque: [],
-    salary_certificate: [],
-    other_financial_documents: [],
-    health_insurance_policy: [],
-    life_insurance_policy: [],
-    motor_insurance: [],
-    other_insurance_documents: [],
-    nda_agreement: [],
-    legal_contracts: [],
-    court_clearance_certificate: [],
-    police_clearance_certificate: [],
-    other_legal_documents: [],
-    engineering_license: [],
-    medical_license: [],
-    teaching_license: [],
-    other_professional_licenses: [],
-    signed_policies: [],
-    employee_handbook: [],
-    non_disclosure_agreement: [],
-    non_compete_agreement: [],
-    other_company_documents: [],
-    spouse_aadhaar_card: [],
-    spouse_pan_card: [],
-    child_birth_certificate: [],
-    child_school_certificate: [],
-    other_dependents_documents: [],
-    photo: [],
-    medical_certificate: [],
-    reference_letters: [],
-    birth_certificate: [],
-    marriage_certificate: [],
-    resignation_letter: [],
-    other_documents: [],
+  const fillSampleData = () => {
+    reset({
+      firstName: "Synthetic",
+      lastName: "Proton",
+      email: "synthetic.proton@ems.sys",
+      phoneNumber: "9876543210",
+      dob: "1995-05-05",
+      gender: "M",
+      bloodGroup: "O_POSITIVE",
+      nationality: "Indian",
+      residentialAddress: { flat: "Node 42", street: "Matrix Blvd", city: "Navi Mumbai", state: "Maharashtra", pin: "400706" },
+      permanentAddress: { flat: "Node 42", street: "Matrix Blvd", city: "Navi Mumbai", state: "Maharashtra", pin: "400706" },
+      sameAsResidential: true,
+      emergencyContacts: [{ name: "Backup Node", relationship: "Redundancy", phoneNumber: "1234567890", email: "backup@ems.sys" }],
+      department: "Software",
+      position: "Software_Development_Engineer",
+      role: "EMPLOYEE",
+      workLocation: "NaviMumbai",
+      employmentType: "FULL_TIME",
+      joiningDate: new Date().toISOString().split('T')[0],
+      qualifications: [{ name: "B.Tech Computer Science", level: "Graduate", institution: "Tech University", startDate: "2015-06-01", endDate: "2019-06-01" }],
+      experiences: [{ company: "Old Guard Tech", jobTitle: "Junior Dev", startDate: "2019-07-01", endDate: "2021-07-01", description: "Legacy system maintenance." }],
+      documents: {},
+    });
+    sileo.success({ title: "Protocol Synthesized", description: "Onboarding matrix populated with testing artifacts." });
   };
 
-  // 3. Initialize formData, including proper address objects
-  const [formData, setFormData] = useState<CreateUserFormData>({
-    firstName: "",
-    middleName: "",
-    lastName: "",
-    email: "",
-    phoneNumber: "",
-    dob: "",
-    residentialAddress: {
-      flat: "",
-      street: "",
-      landmark: "",
-      city: "",
-      district: "",
-      state: "",
-      pin: "",
-    },
-    permanentAddress: {
-      flat: "",
-      street: "",
-      landmark: "",
-      city: "",
-      district: "",
-      state: "",
-      pin: "",
-    },
-    nationality: "",
-    gender: "",
-    bloodGroup: "",
-    role: "",
-    department: "",
-    position: "",
-    workLocation: "",
-    employmentType: "",
-    joiningDate: "",
-    emergencyContacts: [],
-    qualifications: [],
-    experiences: [],
-    certifications: [],
-    documents: initialUploadedDocuments,
-    profileImageUrl: "",
-    avatarImageUrl: "",
-    sameAsResidential: false,
-  });
+  const handleNext = async () => {
+    const stepId = STEPS[activeStep].id;
+    let fieldsToValidate: any[] = [];
+    
+    if (stepId === "personal") fieldsToValidate = ["firstName", "lastName", "email", "phoneNumber", "dob", "gender", "bloodGroup", "nationality", "residentialAddress", "emergencyContacts"];
+    if (stepId === "job") fieldsToValidate = ["department", "position", "role", "workLocation", "employmentType", "joiningDate"];
+    if (stepId === "qualifications") fieldsToValidate = ["qualifications", "experiences"];
 
-  // Enhanced validation for the current tab, memoized to prevent unnecessary re-renders
-  const validateCurrentTab = useCallback((): boolean => {
-    let errors: string[] = [];
-    if (activeTab === "personal") {
-      errors = validatePersonalInfo(formData);
-    } else if (activeTab === "job") {
-      errors = validateJobDetails(formData);
-    } else if (activeTab === "qualifications") {
-      errors = validateQualifications(formData);
-    } else if (activeTab === "documents") {
-      errors = validateDocuments(formData);
-    }
-    if (errors.length > 0) {
-      setErrorMessage(errors.join(" "));
-      return false;
-    }
-    setErrorMessage(null);
-    return true;
-  }, [activeTab, formData]);
-
-  // Memoized tab change handler
-  const handleTabChange = useCallback((direction: "next" | "prev") => {
-    const tabs = ["personal", "job", "qualifications", "documents"];
-    const currentIndex = tabs.indexOf(activeTab);
-    if (direction === "next") {
-      if (!validateCurrentTab()) return;
-      if (currentIndex < tabs.length - 1) {
-        setActiveTab(tabs[currentIndex + 1]);
-      }
+    const isStepValid = await trigger(fieldsToValidate as any);
+    
+    if (isStepValid) {
+      if (activeStep < STEPS.length - 1) setActiveStep(prev => prev + 1);
+      else handleSubmit(finalizeSubmission)();
     } else {
-      if (currentIndex > 0) {
-        setActiveTab(tabs[currentIndex - 1]);
-      }
+      sileo.error({ title: "Validation Failure", description: "Review registry requirements." });
     }
-  }, [activeTab, validateCurrentTab]);
+  };
 
-  // Refactored helper function to build FormData from formData state
-  const buildFormData = useCallback((): FormData => {
-    const formDataToSend = new FormData();
-    // Append simple fields
-    const simpleFields: Array<keyof CreateUserFormData> = [
-      "firstName",
-      "middleName",
-      "lastName",
-      "email",
-      "phoneNumber",
-      "dob",
-      "nationality",
-      "gender",
-      "bloodGroup",
-      "role",
-      "department",
-      "position",
-      "workLocation",
-      "employmentType",
-      "joiningDate",
-      "profileImageUrl",
-      "avatarImageUrl",
-      "sameAsResidential",
-    ];
-    simpleFields.forEach((field) => {
-      const value = formData[field];
-      if (value !== undefined && value !== null) {
-        formDataToSend.append(field, String(value));
-      }
-    });
-    // Append address fields individually
-    Object.entries(formData.residentialAddress).forEach(([key, value]) => {
-      formDataToSend.append(`residentialAddress_${key}`, value);
-    });
-    Object.entries(formData.permanentAddress).forEach(([key, value]) => {
-      formDataToSend.append(`permanentAddress_${key}`, value);
-    });
-    // Append array fields as JSON strings
-    const arrayFields: Array<keyof CreateUserFormData> = [
-      "emergencyContacts",
-      "qualifications",
-      "experiences",
-      "certifications",
-    ];
-    arrayFields.forEach((field) => {
-      const value = formData[field];
-      if (Array.isArray(value)) {
-        formDataToSend.append(field, JSON.stringify(value));
-      }
-    });
-    // Append documents if they exist
-    Object.entries(formData.documents).forEach(([docType, docsArray]) => {
-      (docsArray as UploadedDocument[]).forEach((doc: UploadedDocument, index: number) => {
-        formDataToSend.append(`documents[${docType}][${index}][file]`, doc.file);
-        formDataToSend.append(`documents[${docType}][${index}][displayName]`, doc.displayName);
-        formDataToSend.append(`documents[${docType}][${index}][category]`, docType);
-        formDataToSend.append(`documents[${docType}][${index}][id]`, doc.id);
-      });
-    });
-    return formDataToSend;
-  }, [formData]);
-
-  // Memoized submit handler with enhanced error handling and UX
-  const handleSubmit = useCallback(async (e: React.FormEvent) => {
-    e.preventDefault();
-    setSuccessMessage(null);
-    setErrorMessage(null);
-
-    // Final re-validation across all tabs
-    const allErrors = [
-      ...validatePersonalInfo(formData),
-      ...validateJobDetails(formData),
-      ...validateQualifications(formData),
-      ...validateDocuments(formData),
-    ];
-    if (allErrors.length > 0) {
-      setErrorMessage(allErrors.join(" "));
-      return;
-    }
+  const finalizeSubmission = async (data: OnboardingData) => {
     setIsSubmitting(true);
-    setProgress(0);
-
-    // Simulate progress (if you later integrate real progress tracking, replace this)
-    let currentProgress = 0;
-    const fakeProgressInterval = setInterval(() => {
-      currentProgress += 20;
-      if (currentProgress >= 100) {
-        currentProgress = 100;
-        clearInterval(fakeProgressInterval);
-      }
-      setProgress(currentProgress);
-    }, 100);
+    
+    // Construct FormData matrix
+    const formData = flattenToFormData(data);
+    
+    // Inject Profile Image artifact if present
+    const profileInput = document.getElementById("profileImageInput") as HTMLInputElement;
+    if (profileInput?.files?.[0]) {
+      formData.append("profileImage", profileInput.files[0]);
+    }
 
     try {
-      const formDataToSend = buildFormData();
       const response = await fetch("/api/users/newUser", {
         method: "POST",
-        body: formDataToSend,
+        body: formData,
       });
-      setProgress(100);
-      if (response.status === 409) {
-        const errorData = await response.json();
-        throw new Error(errorData.message || "Conflict: User may already exist.");
-      }
+
       if (!response.ok) {
-        throw new Error("Failed to create user");
+        const errData = await response.json();
+        throw new Error(errData.message || "Onboarding protocol failure");
       }
-      const data = await response.json();
-      setSuccessMessage(`New user created with username: ${data.username}`);
-      setTimeout(() => {
-        setIsSubmitting(false);
-        router.push(`/manage/users/user/${data.username}`);
-      }, 800);
-    } catch (error: any) {
-      console.error("Error creating user:", error);
-      setErrorMessage(error.message || "Failed to create user. Please try again.");
+
+      const result = await response.json();
+      sileo.success({ title: "Induction Complete", description: `Personnel ${data.firstName} registered as ID: ${result.username}.` });
+      router.push("/manage/users");
+    } catch (err: any) {
+      sileo.error({ title: "Registry Error", description: err.message });
+    } finally {
       setIsSubmitting(false);
     }
-  }, [formData, buildFormData, router]);
+  };
+
+  if (status === "loading") return null;
 
   return (
-    <div className="container mx-auto p-4">
-      {/* Notification Messages */}
-      {successMessage && (
-        <div className="mb-4 p-4 bg-green-100 text-green-800 rounded">
-          {successMessage}
-        </div>
-      )}
-      {errorMessage && (
-        <div className="mb-4 p-4 bg-red-100 text-red-800 rounded">
-          {errorMessage}
-        </div>
-      )}
+    <div className="min-h-screen bg-background text-foreground relative overflow-hidden font-sans">
+      <Head>
+        <title>EMS | Initialize Protocol</title>
+      </Head>
 
-      <form onSubmit={handleSubmit}>
-        <Card>
-          <CardContent className="p-6">
-            <Tabs value={activeTab} onValueChange={setActiveTab}>
-              <TabsList className="grid w-full grid-cols-4">
-                <TabsTrigger value="personal" disabled={isSubmitting}>
-                  <UserCircleIcon className="w-5 h-5 mr-2" />
-                  Personal Info
-                </TabsTrigger>
-                <TabsTrigger value="job" disabled={isSubmitting}>
-                  <BriefcaseIcon className="w-5 h-5 mr-2" />
-                  Job Details
-                </TabsTrigger>
-                <TabsTrigger value="qualifications" disabled={isSubmitting}>
-                  <AcademicCapIcon className="w-5 h-5 mr-2" />
-                  Qualifications
-                </TabsTrigger>
-                <TabsTrigger value="documents" disabled={isSubmitting}>
-                  <DocumentPlusIcon className="w-5 h-5 mr-2" />
-                  Documents
-                </TabsTrigger>
-              </TabsList>
+      <div className="absolute inset-0 z-0 opacity-30">
+        <div className="absolute top-[-5%] right-[-5%] w-[40%] h-[40%] bg-primary/10 blur-[120px] rounded-full" />
+        <div className="absolute bottom-[-5%] left-[-5%] w-[40%] h-[40%] bg-accent/10 blur-[120px] rounded-full" />
+      </div>
 
-              <TabsContent value="personal">
-                <PersonalInfoForm formData={formData} setFormData={setFormData} />
-              </TabsContent>
-              <TabsContent value="job">
-                <JobDetailsForm formData={formData} setFormData={setFormData} />
-              </TabsContent>
-              <TabsContent value="qualifications">
-                <QualificationsForm formData={formData} setFormData={setFormData} />
-              </TabsContent>
-              <TabsContent value="documents">
-                <DocumentsForm
-                  uploadedDocuments={formData.documents}
-                  setUploadedDocuments={(value) =>
-                    setFormData((prev) => ({
-                      ...prev,
-                      documents:
-                        typeof value === "function" ? value(prev.documents) : value,
-                    }))
-                  }
-                />
-              </TabsContent>
-            </Tabs>
-
-            <div className="mt-6 flex justify-end space-x-4">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => handleTabChange("prev")}
-                disabled={activeTab === "personal" || isSubmitting}
-              >
-                Previous
-              </Button>
-
-              <Button
-                type="button"
-                onClick={() => handleTabChange("next")}
-                disabled={activeTab === "documents" || isSubmitting}
-              >
-                Next
-              </Button>
-
-              <Button type="submit" disabled={isSubmitting}>
-                {isSubmitting ? "Creating..." : "Create User"}
-              </Button>
+      <div className="relative z-10 max-w-[1700px] mx-auto px-6 lg:px-10 py-10 space-y-12">
+        {/* Header Protocol */}
+        <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-10">
+          <motion.div initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }}>
+            <div className="flex items-center gap-3 mb-4">
+               <div className="h-8 w-8 rounded-lg bg-primary/10 flex items-center justify-center text-primary border border-primary/30">
+                  <Icon icon="ph:user-plus-bold" className="text-xl" />
+               </div>
+               <span className="text-[9px] font-black uppercase tracking-[0.4em] text-primary">Onboarding Protocol Initialization</span>
             </div>
-          </CardContent>
-        </Card>
-      </form>
+            <h1 className="text-5xl xl:text-7xl font-black tracking-tighter leading-none text-foreground">
+              New <span className="text-muted-foreground/30">Personnel</span>
+            </h1>
+          </motion.div>
 
-      {/* Dialog with progress bar while submitting */}
-      <Dialog open={isSubmitting}>
-        <DialogContent className="text-center space-y-4">
-          <DialogHeader>
-            <DialogTitle>Creating User...</DialogTitle>
-            <DialogDescription>
-              Please wait while we submit your data.
-            </DialogDescription>
-          </DialogHeader>
-          <Progress value={progress} className="w-full" />
-        </DialogContent>
-      </Dialog>
+          <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} className="flex items-center gap-3 bg-card border border-border p-3 rounded-[2rem] shadow-sm">
+             <Button onClick={fillSampleData} variant="ghost" className="h-12 px-6 rounded-xl bg-muted hover:bg-card text-[0.6rem] font-black uppercase tracking-widest flex items-center gap-2 border border-border transition-all shadow-sm">
+                <Icon icon="ph:magic-wand-bold" className="text-lg text-amber-500" />
+                Synthesize
+             </Button>
+             <div className="h-8 w-px bg-border mx-1" />
+             <Button 
+               onClick={handleNext}
+               disabled={isSubmitting}
+               className="h-12 px-8 rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 font-black uppercase tracking-widest text-[0.6rem] transition-all flex items-center gap-2 shadow-md"
+             >
+                {isSubmitting ? <Icon icon="ph:spinner-gap-bold" className="text-lg animate-spin" /> : <Icon icon={activeStep === STEPS.length - 1 ? "ph:check-circle-bold" : "ph:arrow-right-bold"} className="text-lg" />}
+                {activeStep === STEPS.length - 1 ? "Initialize" : "Advance"}
+             </Button>
+          </motion.div>
+        </div>
+
+        {/* Fusion Layout */}
+        <div className="grid grid-cols-1 xl:grid-cols-12 gap-8 items-start">
+          {/* Navigation Matrix */}
+          <div className="xl:col-span-2 space-y-3 sticky top-10">
+            {STEPS.map((step, idx) => (
+              <button 
+                key={step.id} 
+                disabled={idx > activeStep && !isSubmitting}
+                onClick={() => idx < activeStep && setActiveStep(idx)}
+                className={cn(
+                  "w-full group relative p-5 rounded-[1.75rem] border transition-all duration-500 flex items-center gap-4 overflow-hidden",
+                  activeStep === idx 
+                    ? "bg-primary text-primary-foreground border-primary shadow-lg scale-[1.02]" 
+                    : idx < activeStep ? "bg-accent/10 border-accent/20 text-accent hover:bg-accent/20" : "bg-muted border-border text-muted-foreground/30 opacity-40 cursor-not-allowed"
+                )}
+              >
+                <div className={cn(
+                  "h-11 w-11 rounded-xl flex items-center justify-center text-xl shrink-0 transition-transform duration-500 group-hover:scale-110",
+                  activeStep === idx ? "bg-white/10" : "bg-primary/10"
+                )}>
+                  <Icon icon={idx < activeStep ? "ph:check-bold" : step.icon} />
+                </div>
+                <div className="text-left min-w-0">
+                  <p className="text-[0.65rem] font-black uppercase tracking-widest leading-none mb-1 truncate">{step.label}</p>
+                  <p className={cn("text-[0.55rem] font-bold uppercase tracking-widest truncate", activeStep === idx ? "text-primary-foreground" : "text-muted-foreground")}>{step.desc}</p>
+                </div>
+                {activeStep === idx && (
+                  <motion.div layoutId="nav-pill" className="absolute left-0 w-1 h-6 bg-primary-foreground rounded-r-full" />
+                )}
+              </button>
+            ))}
+          </div>
+
+          {/* Content Matrix */}
+          <div className="xl:col-span-10">
+            <Card className="rounded-[2.5rem] border-border bg-card shadow-sm overflow-hidden min-h-[800px] relative">
+              <CardContent className="p-0">
+                <FormProvider {...methods}>
+                  <AnimatePresence mode="wait">
+                    <motion.div
+                      key={activeStep}
+                      initial={{ opacity: 0, y: 15 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -15 }}
+                      transition={{ duration: 0.3 }}
+                      className="p-10 lg:p-14"
+                    >
+                      {activeStep === 0 && <PersonalInfoForm />}
+                      {activeStep === 1 && <JobDetailsForm />}
+                      {activeStep === 2 && <QualificationsForm />}
+                      {activeStep === 3 && <DocumentsForm />}
+                    </motion.div>
+                  </AnimatePresence>
+                </FormProvider>
+              </CardContent>
+            </Card>
+          </div>
+        </div>
+      </div>
     </div>
   );
 }

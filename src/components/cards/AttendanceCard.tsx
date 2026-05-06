@@ -1,7 +1,9 @@
 // src/components/cards/AttendanceCard.tsx
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React from "react";
+import useSWR from "swr";
+import { defaultFetcher } from "@/lib/fetcher";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import {
   Table,
@@ -14,10 +16,13 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverTrigger, PopoverContent } from "@/components/ui/popover";
-import { AlertCircle, Clock, Users, MapPin } from "lucide-react";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Icon } from "@iconify/react";
 import Image from "next/image";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
+import { motion, AnimatePresence } from "framer-motion";
+import { cn } from "@/lib/utils";
 
 type AttendanceRecord = {
   id: string;
@@ -26,8 +31,6 @@ type AttendanceRecord = {
   checkOutTime: string | null;
   checkInLatitude: number | null;
   checkInLongitude: number | null;
-  checkOutLatitude: number | null;
-  checkOutLongitude: number | null;
   checkInAddress: string | null;
   checkOutAddress: string | null;
   user: {
@@ -42,247 +45,158 @@ type AttendanceRecord = {
   };
 };
 
-const WORK_END_HOUR = 18; // 6 PM
-
 const AttendanceCompactCard: React.FC = () => {
   const { data: session } = useSession();
-  const [attendanceData, setAttendanceData] = useState<AttendanceRecord[]>([]);
+  
+  const { data, isLoading, mutate } = useSWR("/api/attendance/today", defaultFetcher, {
+    refreshInterval: 30000, // Poll every 30s instead of 15s, SWR handles deduplication
+  });
 
-  // Only show this card for HR or ADMIN users.
-  if (!session || (session.user.role !== "HR" && session.user.role !== "ADMIN")) {
-    return null;
-  }
+  const attendanceData: AttendanceRecord[] = Array.isArray(data) ? data : (data?.attendance || []);
 
-  // Fetch today's attendance records.
-  const fetchTodayAttendance = async () => {
-    try {
-      const res = await fetch("/api/attendance/today");
-      const json = await res.json();
-      const data: AttendanceRecord[] = Array.isArray(json)
-        ? json
-        : (json.attendance || []);
-      setAttendanceData(data);
-    } catch (error) {
-      console.error("Error fetching today's attendance:", error);
-      setAttendanceData([]);
-    }
-  };
+  if (!session || (session.user.role !== "HR" && session.user.role !== "ADMIN")) return null;
 
-  useEffect(() => {
-    fetchTodayAttendance();
-    const intervalId = setInterval(fetchTodayAttendance, 10000);
-    return () => clearInterval(intervalId);
-  }, []);
-
-  // Helper: Render the status badge based on check-in/out times.
   const getStatusBadge = (record: AttendanceRecord) => {
-    if (!record.checkInTime) {
-      return <Badge variant="destructive">Not In</Badge>;
-    }
-    if (!record.checkOutTime) {
-      return <Badge variant="destructive">No Check-Out</Badge>;
-    }
-    const checkOut = new Date(record.checkOutTime);
-    if (checkOut.getHours() >= WORK_END_HOUR) {
-      return <Badge variant="destructive">Late</Badge>;
-    }
-    return <Badge variant="default">Done</Badge>;
+    if (!record.checkInTime) return <Badge variant="destructive" className="rounded-xl px-3 font-black text-[0.6rem] uppercase tracking-widest bg-destructive/10 text-destructive border-destructive/20">Absent</Badge>;
+    if (!record.checkOutTime) return <Badge className="bg-primary text-primary-foreground rounded-xl px-3 font-black text-[0.6rem] uppercase tracking-widest shadow-lg shadow-primary/20">On Shift</Badge>;
+    return <Badge variant="secondary" className="rounded-xl px-3 font-black text-[0.6rem] uppercase tracking-widest bg-emerald-500/10 text-emerald-600 border-emerald-500/20">Completed</Badge>;
   };
-
-  // Reusable Address popover component.
-  const AddressPopover = ({
-    label,
-    lat,
-    lng,
-    address,
-  }: {
-    label: string;
-    lat: number | null;
-    lng: number | null;
-    address: string | null;
-  }) => {
-    if (!lat || !lng) {
-      return <span className="text-xs text-gray-500">No {label}</span>;
-    }
-    return (
-      <Popover>
-        <PopoverTrigger asChild>
-          <button className="flex items-center gap-1 text-blue-600 hover:underline text-xs">
-            <MapPin className="w-4 h-4" />
-            {label}
-          </button>
-        </PopoverTrigger>
-        <PopoverContent
-          align="center"
-          sideOffset={6}
-          className="p-2 w-56 bg-white border border-gray-200 shadow-md rounded-md text-xs"
-        >
-          <p className="text-gray-700 mb-1">
-            <strong>{label} Coordinates:</strong> {lat.toFixed(6)}, {lng.toFixed(6)}
-          </p>
-          <p className="text-gray-700 mb-2">
-            <strong>Address:</strong> {address || "No address stored"}
-          </p>
-          <a
-            href={`https://www.google.com/maps/search/?api=1&query=${lat},${lng}`}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="text-blue-600 underline"
-          >
-            View on Google Maps
-          </a>
-        </PopoverContent>
-      </Popover>
-    );
-  };
-
-  // Display up to 5 attendance records. If there are fewer than 5, fill extra rows.
-  const displayedAttendance = attendanceData.slice(0, 5);
-  const extraRows = 5 - displayedAttendance.length;
 
   return (
-    <Card className="bg-white dark:bg-gray-800 shadow-lg p-2 rounded-lg">
-      <CardHeader className="p-1">
-        <CardTitle className="text-sm font-semibold">Attendance</CardTitle>
+    <Card className="overflow-hidden border border-border bg-card/40 backdrop-blur-xl rounded-[2.5rem] shadow-2xl flex flex-col min-h-[550px]">
+      <CardHeader className="flex flex-row items-center justify-between p-8 pb-6">
+        <div className="space-y-1">
+          <CardTitle className="text-2xl font-black tracking-tighter">Presence Log</CardTitle>
+          <p className="text-[0.65rem] font-black text-muted-foreground uppercase tracking-[0.2em]">Real-time employee activity</p>
+        </div>
+        <Link href="/hr/attendance">
+          <Button variant="secondary" className="rounded-2xl h-11 px-6 text-xs font-black uppercase tracking-widest bg-muted/50 hover:bg-primary hover:text-primary-foreground transition-all">
+            Full Audit
+          </Button>
+        </Link>
       </CardHeader>
-      <CardContent className="px-2 py-2">
-        {attendanceData.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-2 text-gray-600 text-xs">
-            <AlertCircle className="w-5 h-5 mb-1" />
-            <span>No attendance data for today</span>
+      
+      <CardContent className="flex-1 p-0 flex flex-col">
+        {isLoading ? (
+          <div className="p-8 space-y-6">
+            {[1, 2, 3, 4, 5].map((i) => (
+              <div key={i} className="flex items-center justify-between">
+                <div className="flex items-center gap-4">
+                  <Skeleton className="h-11 w-11 rounded-2xl" />
+                  <div className="space-y-2">
+                    <Skeleton className="h-4 w-32" />
+                    <Skeleton className="h-3 w-20" />
+                  </div>
+                </div>
+                <Skeleton className="h-8 w-24 rounded-xl" />
+              </div>
+            ))}
+          </div>
+        ) : attendanceData.length === 0 ? (
+          <div className="flex-1 flex flex-col items-center justify-center py-20 text-muted-foreground/30">
+            <Icon icon="ph:users-four-bold" className="text-6xl mb-4" />
+            <span className="text-[0.7rem] font-black uppercase tracking-[0.3em]">System Standby</span>
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <Table className="w-full table-auto text-xs">
-              <TableHeader>
-                <TableRow className="bg-gray-50">
-                  <TableHead className="px-1 py-1">Time</TableHead>
-                  <TableHead className="px-1 py-1">Employee</TableHead>
-                  <TableHead className="px-1 py-1">Status</TableHead>
-                  <TableHead className="px-1 py-1">Check-In</TableHead>
-                  <TableHead className="px-1 py-1">Check-Out</TableHead>
-                  <TableHead className="px-1 py-1">Address</TableHead>
+          <div className="flex-1 overflow-x-auto">
+            <Table>
+              <TableHeader className="bg-muted/10">
+                <TableRow className="border-border/50 hover:bg-transparent">
+                  <TableHead className="pl-8 py-6 text-[0.6rem] font-black uppercase tracking-[0.2em] text-muted-foreground">Staff Member</TableHead>
+                  <TableHead className="py-6 text-[0.6rem] font-black uppercase tracking-[0.2em] text-muted-foreground">Session Status</TableHead>
+                  <TableHead className="py-6 text-[0.6rem] font-black uppercase tracking-[0.2em] text-muted-foreground">Timeline</TableHead>
+                  <TableHead className="pr-8 py-6 text-[0.6rem] font-black uppercase tracking-[0.2em] text-muted-foreground text-right">Context</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {displayedAttendance.map((record) => {
-                  const recordTime = new Date(record.date).toLocaleTimeString();
-                  const employeeName = `${record.user.firstName} ${record.user.lastName}`;
-                  const checkInTime = record.checkInTime
-                    ? new Date(record.checkInTime).toLocaleTimeString()
-                    : "N/A";
-                  const checkOutTime = record.checkOutTime
-                    ? new Date(record.checkOutTime).toLocaleTimeString()
-                    : "N/A";
-
-                  return (
-                    <TableRow key={record.id} className="hover:bg-gray-50">
-                      <TableCell className="px-1 py-1">{recordTime}</TableCell>
-                      <TableCell className="px-1 py-1">
-                        <Popover>
-                          <PopoverTrigger asChild>
-                            <button className="flex items-center gap-1 text-blue-600 hover:underline">
-                              <Users className="w-4 h-4" />
-                              <span>{employeeName}</span>
-                            </button>
-                          </PopoverTrigger>
-                          <PopoverContent
-                            align="start"
-                            sideOffset={8}
-                            className="w-56 p-2 bg-white border border-gray-200 shadow-md rounded-md text-xs"
-                          >
-                            <div className="flex items-center gap-2 mb-1">
-                              <div className="relative w-10 h-10">
-                                <Image
-                                  src={record.user.profileImageUrl || "/default-avatar.png"}
-                                  alt={`${record.user.username}-avatar`}
-                                  fill
-                                  className="rounded-full object-cover"
-                                  sizes="(max-width: 768px) 100vw, 40px"
-                                />
-                              </div>
-                              <div>
-                                <p className="font-semibold text-gray-800 text-xs">{employeeName}</p>
-                                <p className="text-[10px] text-gray-500">
-                                  {record.user.department || "No Dept"} • {record.user.position || "No Pos"}
-                                </p>
-                              </div>
-                            </div>
-                            <p className="text-gray-700 text-xs">
-                              <strong>Time:</strong> {recordTime}
-                            </p>
-                            <p className="text-gray-700 text-xs">
-                              <strong>Check-In:</strong> {checkInTime}
-                            </p>
-                            <p className="text-gray-700 text-xs">
-                              <strong>Check-Out:</strong> {checkOutTime}
-                            </p>
-                          </PopoverContent>
-                        </Popover>
-                      </TableCell>
-                      <TableCell className="px-1 py-1">{getStatusBadge(record)}</TableCell>
-                      <TableCell className="px-1 py-1">
-                        {record.checkInTime ? (
-                          <div className="flex items-center gap-1">
-                            <Clock className="w-4 h-4 text-gray-400" />
-                            <span>{checkInTime}</span>
+                <AnimatePresence mode="popLayout">
+                  {attendanceData.slice(0, 6).map((record, index) => (
+                    <motion.tr 
+                      key={record.id}
+                      initial={{ opacity: 0, x: -10 }}
+                      animate={{ opacity: 1, x: 0 }}
+                      transition={{ delay: index * 0.05 }}
+                      className="border-border/50 hover:bg-primary/5 transition-all group"
+                    >
+                      <TableCell className="pl-8 py-5">
+                        <div className="flex items-center gap-4">
+                          <div className="relative h-11 w-11 shrink-0 flex items-center justify-center bg-muted rounded-2xl ring-2 ring-border group-hover:ring-primary/30 transition-all duration-300 overflow-hidden">
+                            {record.user.profileImageUrl ? (
+                              <Image
+                                src={record.user.profileImageUrl}
+                                alt="Avatar"
+                                fill
+                                className="object-cover"
+                              />
+                            ) : (
+                              <Icon icon="ph:user-bold" className="text-xl text-primary/40" />
+                            )}
+                            <div className={cn("absolute -bottom-1 -right-1 h-4 w-4 rounded-full border-2 border-card", record.checkOutTime ? "bg-muted" : "bg-emerald-500")} />
                           </div>
-                        ) : (
-                          "N/A"
-                        )}
-                      </TableCell>
-                      <TableCell className="px-1 py-1">
-                        {record.checkOutTime ? (
-                          <div className="flex items-center gap-1">
-                            <Clock className="w-4 h-4 text-gray-400" />
-                            <span>{checkOutTime}</span>
+                          <div>
+                            <p className="font-black text-sm tracking-tight leading-none mb-1">{record.user.firstName} {record.user.lastName}</p>
+                            <p className="text-[0.6rem] font-black text-muted-foreground uppercase tracking-widest">{record.user.department || "Staff"}</p>
                           </div>
-                        ) : (
-                          "N/A"
-                        )}
-                      </TableCell>
-                      <TableCell className="px-1 py-1">
-                        <div className="flex flex-col gap-1">
-                          <AddressPopover
-                            label="In"
-                            lat={record.checkInLatitude}
-                            lng={record.checkInLongitude}
-                            address={record.checkInAddress}
-                          />
-                          <AddressPopover
-                            label="Out"
-                            lat={record.checkOutLatitude}
-                            lng={record.checkOutLongitude}
-                            address={record.checkOutAddress}
-                          />
                         </div>
                       </TableCell>
-                    </TableRow>
-                  );
-                })}
-                {extraRows > 0 &&
-                  Array.from({ length: extraRows }).map((_, index) => (
-                    <TableRow key={`empty-${index}`} className="hover:bg-gray-50">
-                      <TableCell className="px-1 py-1">&nbsp;</TableCell>
-                      <TableCell className="px-1 py-1">&nbsp;</TableCell>
-                      <TableCell className="px-1 py-1">&nbsp;</TableCell>
-                      <TableCell className="px-1 py-1">&nbsp;</TableCell>
-                      <TableCell className="px-1 py-1">&nbsp;</TableCell>
-                      <TableCell className="px-1 py-1">&nbsp;</TableCell>
-                    </TableRow>
+                      <TableCell className="py-5">
+                        {getStatusBadge(record)}
+                      </TableCell>
+                      <TableCell className="py-5">
+                        <div className="flex items-center gap-3">
+                          <div className="space-y-0.5">
+                             <p className="text-[0.55rem] font-black text-muted-foreground uppercase tracking-widest">Entry</p>
+                             <p className="text-[0.75rem] font-black tracking-tight">{record.checkInTime ? new Date(record.checkInTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : "--:--"}</p>
+                          </div>
+                          <div className="h-6 w-[1px] bg-border/50" />
+                          <div className="space-y-0.5">
+                             <p className="text-[0.55rem] font-black text-muted-foreground uppercase tracking-widest">Exit</p>
+                             <p className="text-[0.75rem] font-black tracking-tight">{record.checkOutTime ? new Date(record.checkOutTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : "--:--"}</p>
+                          </div>
+                        </div>
+                      </TableCell>
+                      <TableCell className="pr-8 py-5 text-right">
+                         <Popover>
+                          <PopoverTrigger asChild>
+                            <button className="h-10 w-10 inline-flex items-center justify-center rounded-2xl bg-muted/50 hover:bg-primary hover:text-primary-foreground transition-all duration-300">
+                               <Icon icon="ph:map-pin-bold" className="text-xl" />
+                            </button>
+                          </PopoverTrigger>
+                          <PopoverContent align="end" className="w-80 p-6 rounded-[2rem] bg-card/90 backdrop-blur-2xl border-border shadow-2xl">
+                            <div className="space-y-6">
+                               <div className="flex items-center gap-3 text-primary">
+                                 <Icon icon="ph:navigation-arrow-fill" className="text-2xl" />
+                                 <span className="text-[0.7rem] font-black uppercase tracking-[0.2em]">Geofence Metadata</span>
+                               </div>
+                               <div className="space-y-3">
+                                 <div className="p-4 rounded-2xl bg-muted/40 border border-border/50 group/item hover:bg-muted/60 transition-colors">
+                                    <p className="text-[0.55rem] font-black text-muted-foreground uppercase mb-2 tracking-widest flex items-center">
+                                      <Icon icon="ph:sign-in-bold" className="mr-1.5 text-emerald-500" />
+                                      Capture Point
+                                    </p>
+                                    <p className="text-[0.75rem] font-bold leading-relaxed">{record.checkInAddress || "Standard GPS Point"}</p>
+                                 </div>
+                                 {record.checkOutAddress && (
+                                   <div className="p-4 rounded-2xl bg-muted/40 border border-border/50 group/item hover:bg-muted/60 transition-colors">
+                                      <p className="text-[0.55rem] font-black text-muted-foreground uppercase mb-2 tracking-widest flex items-center">
+                                        <Icon icon="ph:sign-out-bold" className="mr-1.5 text-destructive" />
+                                        Release Point
+                                      </p>
+                                      <p className="text-[0.75rem] font-bold leading-relaxed">{record.checkOutAddress}</p>
+                                   </div>
+                                 )}
+                               </div>
+                            </div>
+                          </PopoverContent>
+                         </Popover>
+                      </TableCell>
+                    </motion.tr>
                   ))}
+                </AnimatePresence>
               </TableBody>
             </Table>
           </div>
         )}
-        {/* "View More" button positioned at the bottom-right */}
-        <div className="mt-2 text-right">
-          <Link href="/hr/attendance">
-            <Button variant="default" size="xs">
-              View More
-            </Button>
-          </Link>
-        </div>
       </CardContent>
     </Card>
   );

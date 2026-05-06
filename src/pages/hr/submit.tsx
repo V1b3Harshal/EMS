@@ -1,38 +1,18 @@
+// src/pages/hr/submit.tsx
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
+import Head from "next/head";
 import { useSession } from "next-auth/react";
-import {
-  FileUp,
-  CheckCircle2,
-  XCircle,
-  AlertCircle,
-  Clock,
-  FileText,
-  ChevronLeft,
-  ChevronRight,
-  RefreshCw,
-} from "lucide-react";
+import { Icon } from "@iconify/react";
+import { motion, AnimatePresence } from "framer-motion";
 
-// Shadcn UI components (adjust import paths as needed)
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { Label } from "@/components/ui/label";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import { Separator } from "@/components/ui/separator";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Badge } from "@/components/ui/badge";
+import { cn } from "@/lib/utils";
 
 interface Document {
   id: string;
@@ -42,9 +22,7 @@ interface Document {
   rejectionReason?: string;
 }
 
-// Helper: sanitize the custom filename input to remove unwanted characters
 const sanitizeFilename = (name: string): string => {
-  // Allow only letters, numbers, spaces, hyphens, and underscores
   return name.replace(/[^a-zA-Z0-9-_ ]/g, "").trim();
 };
 
@@ -59,345 +37,227 @@ export default function SubmitDocument() {
   const [totalPages, setTotalPages] = useState<number>(1);
   const [customFilename, setCustomFilename] = useState<string>("");
 
-  // Handle file selection and load the default filename (without extension)
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const selectedFile = e.target.files?.[0] || null;
     if (selectedFile) {
-      // Validate file type and size (max 10MB)
-      const allowedTypes = [
-        "application/pdf",
-        "application/msword",
-        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-      ];
+      const allowedTypes = ["application/pdf", "application/msword", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"];
       if (!allowedTypes.includes(selectedFile.type)) {
-        setError("Unsupported file type. Only PDF, DOC, and DOCX are allowed.");
+        setError("Invalid format. Use PDF, DOC, or DOCX.");
         return;
       }
-      if (selectedFile.size > 10 * 1024 * 1024) {
-        setError("File is too large. Maximum allowed size is 10MB.");
+      if (selectedFile.size > 15 * 1024 * 1024) {
+        setError("Limit exceeded. Max 15MB allowed.");
         return;
       }
       setFile(selectedFile);
-      const nameWithoutExt = selectedFile.name.replace(/\.[^/.]+$/, "");
-      setCustomFilename(nameWithoutExt);
+      setCustomFilename(selectedFile.name.replace(/\.[^/.]+$/, ""));
       setError(null);
     }
   };
 
-  // Rename the file using a sanitized version of the custom filename
-  const renameFile = (originalFile: File, newName: string): File => {
-    const fileExtension = originalFile.name.split(".").pop();
-    const sanitizedNewName = sanitizeFilename(newName);
-    const finalName = sanitizedNewName
-      ? `${sanitizedNewName}.${fileExtension}`
-      : originalFile.name;
-    return new File([originalFile], finalName, { type: originalFile.type });
-  };
-
-  // Fetch documents for the logged-in user
   const fetchDocuments = useCallback(async () => {
     if (!session) return;
     setLoading(true);
     try {
-      const res = await fetch(
-        `/api/hr/documents?submittedBy=${session.user.username}&page=${page}`
-      );
-      if (!res.ok) throw new Error("Failed to fetch documents");
+      const res = await fetch(`/api/hr/documents?submittedBy=${session.user.username}&page=${page}`);
       const data = await res.json();
       setDocuments(data.documents || []);
       setTotalPages(data.totalPages || 1);
     } catch (err) {
-      console.error(err);
-      setError("Failed to load documents.");
-      setDocuments([]);
+      setError("Sync failed. Check your connection.");
     } finally {
       setLoading(false);
     }
   }, [session, page]);
 
-  useEffect(() => {
-    fetchDocuments();
-  }, [fetchDocuments]);
+  useEffect(() => { fetchDocuments(); }, [fetchDocuments]);
 
-  // Handle the document upload submission
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!file) return setError("No file selected.");
+    setLoading(true);
     setError(null);
     setSuccess(null);
-    if (!file) {
-      setError("Please select a file to upload.");
-      return;
-    }
-    const renamedFile = renameFile(file, customFilename);
+    
+    const fileExtension = file.name.split(".").pop();
+    const finalFile = new File([file], `${sanitizeFilename(customFilename)}.${fileExtension}`, { type: file.type });
+    
     const formData = new FormData();
-    formData.append("file", renamedFile);
+    formData.append("file", finalFile);
     formData.append("submittedBy", session?.user?.username || "");
-    setLoading(true);
+    
     try {
-      const res = await fetch("/api/hr/documents", {
-        method: "POST",
-        body: formData,
-      });
-      const result = await res.json();
-      if (!res.ok) {
-        setError(result.error || "Upload failed. Please try again.");
-        return;
-      }
-      setSuccess(`Document submitted successfully: ${result.filename}`);
+      const res = await fetch("/api/hr/documents", { method: "POST", body: formData });
+      if (!res.ok) throw new Error();
+      setSuccess("Submission received for verification.");
       setFile(null);
-      setCustomFilename("");
       await fetchDocuments();
     } catch (err) {
-      console.error(err);
-      setError("An unexpected error occurred.");
+      setError("Transmission error. Please retry.");
     } finally {
       setLoading(false);
-    }
-  };
-
-  // Handle resubmission for rejected documents
-  const handleResubmit = async (documentId: string) => {
-    setError(null);
-    setSuccess(null);
-    if (!file) {
-      setError("Please select a file for resubmission.");
-      return;
-    }
-    const renamedFile = renameFile(file, customFilename);
-    const formData = new FormData();
-    formData.append("file", renamedFile);
-    formData.append("submittedBy", session?.user?.username || "");
-    setLoading(true);
-    try {
-      const res = await fetch(`/api/hr/documents/resubmit?id=${documentId}`, {
-        method: "POST",
-        body: formData,
-      });
-      const result = await res.json();
-      if (!res.ok) {
-        setError(result.error || "Resubmission failed.");
-        return;
-      }
-      setSuccess(`Document resubmitted successfully: ${result.filename}`);
-      setFile(null);
-      setCustomFilename("");
-      await fetchDocuments();
-    } catch (err) {
-      console.error(err);
-      setError("An unexpected error occurred.");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  // Helper functions for status display
-  const getStatusColor = (status: string) => {
-    switch (status.toLowerCase()) {
-      case "approved":
-        return "text-green-600";
-      case "rejected":
-        return "text-red-600";
-      case "pending":
-        return "text-yellow-600";
-      default:
-        return "text-gray-600";
-    }
-  };
-
-  const getStatusIcon = (status: string) => {
-    switch (status.toLowerCase()) {
-      case "approved":
-        return <CheckCircle2 className="w-4 h-4" />;
-      case "rejected":
-        return <XCircle className="w-4 h-4" />;
-      case "pending":
-        return <Clock className="w-4 h-4" />;
-      default:
-        return <FileText className="w-4 h-4" />;
     }
   };
 
   return (
-    <div className="space-y-10 p-6 md:p-10 rounded-lg bg-black bg-opacity-20 min-h-screen">
-      {/* Upload Card */}
-      <Card className="bg-white shadow-2xl rounded-lg border border-gray-200 transition-transform transform hover:scale-105">
-        <CardHeader className="text-center border-b border-gray-200 p-6">
-          <CardTitle className="text-3xl font-semibold text-gray-900">
-            Document Portal
-          </CardTitle>
-          <p className="text-gray-700 text-sm mt-2">
-            Upload, manage, and track your document submissions.
-          </p>
-        </CardHeader>
-        <CardContent className="p-6">
-          <form onSubmit={handleSubmit} className="space-y-6">
-            <div className="relative">
-              <input
-                type="file"
-                accept=".pdf,.doc,.docx"
-                onChange={handleFileChange}
-                className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
-              />
-              <div className="flex flex-col items-center justify-center border-2 border-dashed border-gray-300 rounded-md p-8 bg-white hover:bg-gray-100 transition-colors">
-                {file ? (
-                  <>
-                    <FileUp className="w-10 h-10 text-gray-600" />
-                    <p className="text-gray-800 mt-3 font-medium">{file.name}</p>
-                  </>
-                ) : (
-                  <>
-                    <FileUp className="w-10 h-10 text-gray-600" />
-                    <p className="text-gray-600 mt-3 font-medium">
-                      Click or drag &amp; drop to upload
-                    </p>
-                  </>
-                )}
-              </div>
-            </div>
-            {file && (
-              <div className="flex flex-col md:flex-row gap-4 items-center">
-                <div className="flex-1">
-                  <Label htmlFor="customFilename" className="sr-only">
-                    Filename
-                  </Label>
-                  <Input
-                    id="customFilename"
-                    value={customFilename}
-                    onChange={(e) => setCustomFilename(e.target.value)}
-                    placeholder="Enter desired filename"
-                    className="w-full border border-gray-300 text-gray-900"
-                  />
-                </div>
-                <Button
-                  type="submit"
-                  disabled={loading}
-                  className="px-6 py-3 bg-blue-600 text-white rounded-md shadow hover:bg-blue-700 transition-colors"
-                >
-                  {loading ? (
-                    <RefreshCw className="animate-spin w-5 h-5" />
-                  ) : (
-                    "Upload"
-                  )}
-                </Button>
-              </div>
-            )}
-            {(error || success) && (
-              <div
-                className={`p-4 rounded-md text-sm ${
-                  error
-                    ? "bg-red-100 text-red-700"
-                    : "bg-green-100 text-green-700"
-                }`}
-              >
-                <div className="flex items-center gap-2">
-                  {error ? (
-                    <AlertCircle className="w-5 h-5" />
-                  ) : (
-                    <CheckCircle2 className="w-5 h-5" />
-                  )}
-                  <span>{error || success}</span>
-                </div>
-              </div>
-            )}
-          </form>
-        </CardContent>
-      </Card>
+    <div className="space-y-10 animate-in fade-in duration-700">
+      <Head>
+        <title>EMS | Credential Verification</title>
+      </Head>
 
-      {/* Documents List Card */}
-      <Card className="bg-white shadow-2xl rounded-lg border border-gray-200 transition-transform transform hover:scale-105">
-        <CardHeader className="border-b border-gray-200 p-6">
-          <CardTitle className="text-xl font-semibold text-gray-900">
-            Recent Submissions
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="p-6">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead className="text-gray-700">Document</TableHead>
-                <TableHead className="text-gray-700">Date</TableHead>
-                <TableHead className="text-gray-700">Status</TableHead>
-                <TableHead className="text-gray-700">Notes</TableHead>
-                <TableHead className="text-gray-700">Actions</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {documents.length > 0 ? (
-                documents.map((doc) => (
-                  <TableRow
-                    key={doc.id}
-                    className="hover:bg-gray-100 transition-colors"
-                  >
-                    <TableCell className="flex items-center gap-3 text-gray-900">
-                      <FileText className="w-5 h-5 text-gray-600" />
-                      <span>{doc.filename}</span>
-                    </TableCell>
-                    <TableCell className="text-gray-800">
-                      {new Date(doc.dateSubmitted).toLocaleString()}
-                    </TableCell>
-                    <TableCell>
-                      <div className={`flex items-center gap-2 ${getStatusColor(doc.status)}`}>
-                        {getStatusIcon(doc.status)}
-                        <span className="capitalize text-sm">
-                          {doc.status}
-                        </span>
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
+        <div>
+          <h1 className="text-4xl font-black tracking-tighter">Credential Verification</h1>
+          <p className="text-muted-foreground font-medium uppercase tracking-[0.2em] text-[0.7rem] mt-1">Submit documents for identity & background clearance</p>
+        </div>
+        <div className="flex items-center gap-4 px-6 py-3 rounded-2xl bg-primary/5 border border-primary/20">
+           <div className="h-10 w-10 rounded-xl bg-primary flex items-center justify-center text-primary-foreground">
+              <Icon icon="ph:shield-check-bold" className="text-2xl" />
+           </div>
+           <div>
+              <p className="text-[0.65rem] font-black uppercase text-primary tracking-widest">Security Status</p>
+              <p className="text-sm font-bold">Active Protocol</p>
+           </div>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-8 items-start">
+        {/* Upload Portal */}
+        <Card className="xl:col-span-4 rounded-[3rem] border-border bg-card shadow-2xl overflow-hidden sticky top-8">
+           <CardHeader className="p-10 pb-6 text-center">
+              <div className="mx-auto h-20 w-20 rounded-[2.5rem] bg-muted/50 border-2 border-dashed border-border flex items-center justify-center text-muted-foreground mb-6 group-hover:border-primary/50 transition-all">
+                 <Icon icon="ph:cloud-arrow-up-bold" className="text-4xl" />
+              </div>
+              <CardTitle className="text-2xl font-black tracking-tighter">Submit Evidence</CardTitle>
+              <CardDescription className="text-xs font-bold uppercase tracking-widest mt-2">Support PDF, DOCX (Max 15MB)</CardDescription>
+           </CardHeader>
+           <CardContent className="p-10 pt-0">
+              <form onSubmit={handleSubmit} className="space-y-6">
+                 <div className="relative group">
+                    <input type="file" accept=".pdf,.doc,.docx" onChange={handleFileChange} className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10" />
+                    <div className={cn(
+                      "p-10 rounded-[2rem] border-2 border-dashed flex flex-col items-center justify-center text-center transition-all duration-300",
+                      file ? "bg-primary/5 border-primary/40" : "bg-muted/10 border-border group-hover:border-primary/30 group-hover:bg-muted/20"
+                    )}>
+                       <Icon icon={file ? "ph:file-pdf-fill" : "ph:plus-bold"} className={cn("text-4xl mb-4", file ? "text-primary" : "text-muted-foreground")} />
+                       <p className="text-xs font-black uppercase tracking-widest truncate max-w-[200px]">{file ? file.name : "Select Document"}</p>
+                    </div>
+                 </div>
+
+                 {file && (
+                   <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="space-y-4">
+                      <div className="space-y-2">
+                         <label className="text-[0.6rem] font-black uppercase tracking-widest text-muted-foreground pl-2">Descriptive Name</label>
+                         <Input 
+                          value={customFilename}
+                          onChange={(e) => setCustomFilename(e.target.value)}
+                          className="h-14 rounded-2xl bg-muted/20 border-border"
+                         />
                       </div>
-                    </TableCell>
-                    <TableCell className="text-gray-800">
-                      {doc.rejectionReason || "—"}
-                    </TableCell>
-                    <TableCell>
-                      {doc.status.toLowerCase() === "rejected" && (
-                        <Button
-                          size="sm"
-                          onClick={() => handleResubmit(doc.id)}
-                          variant="destructive"
-                          className="px-4 py-2 bg-red-600 text-white rounded-md shadow hover:bg-red-700 transition-colors"
-                        >
-                          Resubmit
-                        </Button>
-                      )}
-                    </TableCell>
-                  </TableRow>
-                ))
-              ) : (
-                <TableRow>
-                  <TableCell
-                    colSpan={5}
-                    className="text-center text-gray-700 py-4"
-                  >
-                    No documents found.
-                  </TableCell>
-                </TableRow>
+                      <Button disabled={loading} className="w-full h-16 rounded-[1.5rem] font-black uppercase tracking-widest text-xs shadow-xl shadow-primary/20">
+                         {loading ? <Icon icon="ph:spinner-gap-bold" className="animate-spin text-xl" /> : "Transmit to HR"}
+                      </Button>
+                   </motion.div>
+                 )}
+
+                 <AnimatePresence>
+                    {(error || success) && (
+                      <motion.div initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} className={cn(
+                        "p-6 rounded-3xl border font-bold text-[0.7rem] uppercase tracking-widest flex items-center gap-3",
+                        error ? "bg-destructive/10 border-destructive/20 text-destructive" : "bg-primary/10 border-primary/20 text-primary"
+                      )}>
+                        <Icon icon={error ? "ph:warning-circle-bold" : "ph:check-circle-bold"} className="text-2xl" />
+                        <span>{error || success}</span>
+                      </motion.div>
+                    )}
+                 </AnimatePresence>
+              </form>
+           </CardContent>
+        </Card>
+
+        {/* Audit Trail */}
+        <Card className="xl:col-span-8 rounded-[3rem] border-border bg-card shadow-2xl overflow-hidden">
+           <CardHeader className="p-10 border-b border-border bg-muted/5 flex flex-row items-center justify-between">
+              <div>
+                <CardTitle className="text-xl font-black tracking-tight">Submission Audit Trail</CardTitle>
+                <p className="text-[0.6rem] font-black text-muted-foreground uppercase tracking-widest mt-1">Live tracking of your credentials</p>
+              </div>
+              <Button variant="ghost" size="icon" onClick={fetchDocuments} className="rounded-xl hover:bg-primary/10 text-primary">
+                 <Icon icon="ph:arrows-clockwise-bold" className={cn("text-2xl", loading && "animate-spin")} />
+              </Button>
+           </CardHeader>
+           <CardContent className="p-0">
+              <Table>
+                 <TableHeader className="bg-muted/10">
+                    <TableRow className="border-border hover:bg-transparent">
+                       <TableHead className="pl-10 py-6 text-[0.65rem] font-black uppercase tracking-[0.2em] text-muted-foreground">Document Identity</TableHead>
+                       <TableHead className="py-6 text-[0.65rem] font-black uppercase tracking-[0.2em] text-muted-foreground text-center">Status</TableHead>
+                       <TableHead className="py-6 text-[0.65rem] font-black uppercase tracking-[0.2em] text-muted-foreground">Timeline</TableHead>
+                       <TableHead className="pr-10 py-6 text-[0.65rem] font-black uppercase tracking-[0.2em] text-muted-foreground text-right">Actions</TableHead>
+                    </TableRow>
+                 </TableHeader>
+                 <TableBody>
+                    {documents.length === 0 ? (
+                      <TableRow>
+                         <TableCell colSpan={4} className="py-20 text-center">
+                            <Icon icon="ph:file-dashed-bold" className="text-6xl text-muted-foreground/20 mx-auto mb-4" />
+                            <p className="text-sm font-black uppercase tracking-widest text-muted-foreground">No records detected</p>
+                         </TableCell>
+                      </TableRow>
+                    ) : documents.map((doc, i) => (
+                      <TableRow key={doc.id} className="border-border hover:bg-primary/5 transition-colors group">
+                         <TableCell className="pl-10 py-6">
+                            <div className="flex items-center gap-4">
+                               <div className="h-11 w-11 rounded-xl bg-muted/30 flex items-center justify-center text-muted-foreground group-hover:bg-primary/10 group-hover:text-primary transition-all">
+                                  <Icon icon="ph:file-pdf-bold" className="text-2xl" />
+                               </div>
+                               <div>
+                                  <p className="font-black text-sm tracking-tight">{doc.filename}</p>
+                                  <p className="text-[0.6rem] font-black text-muted-foreground uppercase tracking-widest">ID: {doc.id.slice(-8)}</p>
+                               </div>
+                            </div>
+                         </TableCell>
+                         <TableCell className="text-center">
+                            <Badge className={cn(
+                              "rounded-xl font-black text-[0.6rem] uppercase tracking-widest px-4 py-1.5 border-none shadow-lg shadow-opacity-10",
+                              doc.status === "approved" ? "bg-emerald-500 text-white shadow-emerald-500/20" :
+                              doc.status === "rejected" ? "bg-destructive text-white shadow-destructive/20" :
+                              "bg-amber-500 text-white shadow-amber-500/20"
+                            )}>
+                               {doc.status}
+                            </Badge>
+                         </TableCell>
+                         <TableCell>
+                            <div className="space-y-1">
+                               <span className="block text-[0.55rem] font-black text-muted-foreground uppercase tracking-widest">Logged On</span>
+                               <span className="block text-xs font-black tracking-tighter">{new Date(doc.dateSubmitted).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</span>
+                            </div>
+                         </TableCell>
+                         <TableCell className="pr-10 text-right">
+                            <div className="flex items-center justify-end gap-2">
+                               {doc.rejectionReason && (
+                                 <Badge variant="destructive" className="rounded-xl text-[0.55rem] font-black uppercase">Rejected: {doc.rejectionReason}</Badge>
+                               )}
+                               <Button variant="secondary" className="h-9 rounded-xl text-[0.6rem] font-black uppercase tracking-widest">View</Button>
+                            </div>
+                         </TableCell>
+                      </TableRow>
+                    ))}
+                 </TableBody>
+              </Table>
+              
+              {totalPages > 1 && (
+                <div className="p-8 flex items-center justify-between border-t border-border">
+                   <p className="text-[0.6rem] font-black uppercase tracking-widest text-muted-foreground">Trace Data {page} / {totalPages}</p>
+                   <div className="flex items-center gap-2">
+                      <Button variant="ghost" className="rounded-xl h-9 px-4 font-black text-[0.6rem] uppercase tracking-widest" disabled={page === 1} onClick={() => setPage(p => p - 1)}>Prev</Button>
+                      <Button variant="ghost" className="rounded-xl h-9 px-4 font-black text-[0.6rem] uppercase tracking-widest" disabled={page === totalPages} onClick={() => setPage(p => p + 1)}>Next</Button>
+                   </div>
+                </div>
               )}
-            </TableBody>
-          </Table>
-          <Separator className="my-4" />
-          <div className="flex justify-between items-center">
-            <Button
-              size="sm"
-              onClick={() => setPage((prev) => Math.max(prev - 1, 1))}
-              disabled={page === 1}
-              className="px-4 py-2 bg-gray-200 text-gray-800 rounded-md shadow hover:bg-gray-300 transition-colors"
-            >
-              <ChevronLeft className="w-4 h-4 mr-1" />
-              Prev
-            </Button>
-            <span className="text-sm text-gray-700">
-              Page {page} of {totalPages}
-            </span>
-            <Button
-              size="sm"
-              onClick={() => setPage((prev) => Math.min(prev + 1, totalPages))}
-              disabled={page === totalPages}
-              className="px-4 py-2 bg-gray-200 text-gray-800 rounded-md shadow hover:bg-gray-300 transition-colors"
-            >
-              Next
-              <ChevronRight className="w-4 h-4 ml-1" />
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
+           </CardContent>
+        </Card>
+      </div>
     </div>
   );
 }

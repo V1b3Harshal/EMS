@@ -1,220 +1,171 @@
-//src\pages\manage\documents\user\[username].tsx
+// src/pages/manage/documents/user/[username].tsx
 import Head from "next/head";
 import { GetServerSideProps } from "next";
-import { getServerSession } from "next-auth/next";
-import { authOptions } from "../../../api/auth/[...nextauth]";
-import { User } from "@prisma/client";
+import { User, DocumentCategory } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { Document } from "@prisma/client";
+import { getProxyUser } from "@/lib/auth";
 import { useState } from "react";
 import BackButton from "@/components/BackButton";
-import Button from "@/components/Button";
+import { Button } from "@/components/ui/button";
 import { Icon } from "@iconify/react";
-import { motion } from "framer-motion";
+import { motion, AnimatePresence } from "framer-motion";
 
 type Props = {
   user: User;
-  documents: Document[];
+  documents: any[];
 };
 
 export default function UserDocuments({ user, documents }: Props) {
-  const [documentList, setDocumentList] = useState<Document[]>(documents);
-  const [file, setFile] = useState<File | null>(null);
+  const [documentList, setDocumentList] = useState<any[]>(documents);
   const [uploadError, setUploadError] = useState<string | null>(null);
+  const [uploading, setUploading] = useState(false);
 
-  const handleFileUpload = async (
-    event: React.ChangeEvent<HTMLInputElement>,
-  ) => {
+  const handleFileUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
     if (event.target.files && event.target.files[0]) {
       const file = event.target.files[0];
-
-      if (!file) {
-        setUploadError("Please select a file to upload.");
-        return;
-      }
-
-      if (file.size > 52428800) {
-        setUploadError("File is too big. Size limit is 50MB");
-        return;
-      }
+      setUploading(true);
+      setUploadError(null);
 
       const formData = new FormData();
       formData.append("username", user.username);
       formData.append("file", file);
+      formData.append("type", "PERSONNEL_DOC");
+      formData.append("category", "others");
 
       try {
-        const response = await fetch("/api/documents/uploadByUsername", {
+        const response = await fetch("/api/registry/sync", {
           method: "POST",
           body: formData,
         });
         if (response.ok) {
-          setFile(null);
-          setUploadError(null);
-
-          const newDocument = await response.json();
-          setDocumentList((prevDocuments) => [...prevDocuments, newDocument]);
+          const data = await response.json();
+          setDocumentList((prev) => [data.artifact, ...prev]);
         } else {
-          throw new Error("Failed to upload document");
+          throw new Error("Registry synchronization failure");
         }
-      } catch (error) {
-        console.error("Error uploading document:", error);
-        setUploadError("Failed to upload document. Please try again.");
+      } catch (error: any) {
+        setUploadError(error.message);
+      } finally {
+        setUploading(false);
       }
     }
   };
 
-  const handleDownload = async (document: Document) => {
-    window.open(`/api/documents/retrieve?id=${document.id}`, "_blank");
+  const handleDownload = (docId: string) => {
+    window.open(`/api/registry/download?id=${docId}`, "_blank");
   };
 
-  const handleDelete = async (document: Document) => {
+  const handleDelete = async (docId: string) => {
     try {
-      const response = await fetch(`/api/documents/delete?id=${document.id}`, {
+      const response = await fetch(`/api/registry/delete?id=${docId}`, {
         method: "DELETE",
       });
       if (response.ok) {
-        setDocumentList(documentList.filter((doc) => doc.id !== document.id));
-      } else {
-        console.error("Failed to delete document");
+        setDocumentList((prev) => prev.filter((doc) => doc.id !== docId));
       }
     } catch (error) {
-      console.error("Error deleting document:", error);
+      console.error("Registry purge failure:", error);
     }
   };
 
-  const list = {
-    visible: {
-      opacity: 1,
-      transition: {
-        staggerChildren: 0.07,
-      },
-    },
-    hidden: {
-      opacity: 0,
-      transition: {
-        when: "afterChildren",
-      },
-    },
-  };
-
-  const item = {
-    visible: {
-      opacity: 1,
-      y: 0,
-      filter: "blur(0px)",
-      transition: { type: "tween" },
-    },
-    hidden: { opacity: 0, y: 10, filter: "blur(3px)" },
-  };
-
   return (
-    <>
+    <div className="space-y-6">
       <Head>
-        <title>
-          EMS - Documents for {user.firstName} {user.lastName}
-        </title>
+        <title>EMS | Registry for {user.firstName}</title>
       </Head>
-      <div className="flex grow flex-col gap-3">
-        <BackButton />
-        <div className="flex flex-row justify-between">
-          <h1 className="text-4xl font-semibold">
-            Documents for {user.firstName} {user.lastName}
-          </h1>
-          <div>
-            <label className="flex cursor-pointer items-center justify-center gap-1 text-nowrap rounded-full bg-primary px-3 py-2 font-medium text-black shadow-lg transition hover:bg-white active:bg-white active:bg-opacity-70">
-              <input
-                className="hidden"
-                type="file"
-                onChange={handleFileUpload}
-              />
-              Upload
-            </label>
-            {uploadError && <p className="text-red-500">{uploadError}</p>}
-          </div>
+      <BackButton />
+      
+      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+        <div>
+          <h1 className="text-4xl font-black tracking-tighter">Registry Management</h1>
+          <p className="text-muted-foreground font-medium italic">Personnel artifacts for {user.firstName} {user.lastName}</p>
         </div>
-        {documentList.length == 0 ? (
-          <div className="flex grow flex-col items-center justify-center gap-2 text-center text-neutral-400">
-            <Icon icon="ph:file-text-light" width="8em" />
-            <h1 className="text-2xl font-semibold">No documents</h1>
-            <p className="text-neutral-500">
-              Click &apos;Upload&apos; in the top right to upload one.
-            </p>
+        
+        <label className="group relative flex items-center gap-2 bg-primary text-primary-foreground px-6 py-3 rounded-2xl font-black uppercase tracking-widest text-xs cursor-pointer hover:scale-105 active:scale-95 transition-all shadow-lg shadow-primary/20">
+          <Icon icon={uploading ? "ph:spinner-gap-bold" : "ph:plus-bold"} className={uploading ? "animate-spin" : ""} />
+          {uploading ? "Syncing..." : "Deposit Artifact"}
+          <input type="file" className="hidden" onChange={handleFileUpload} disabled={uploading} />
+        </label>
+      </div>
+
+      {uploadError && (
+        <div className="bg-destructive/10 text-destructive p-4 rounded-2xl font-bold text-xs flex items-center gap-2">
+          <Icon icon="ph:warning-circle-bold" className="text-lg" />
+          {uploadError}
+        </div>
+      )}
+
+      <div className="grid gap-3">
+        {documentList.length === 0 ? (
+          <div className="flex flex-col items-center justify-center p-20 bg-muted/20 rounded-[2.5rem] border-2 border-dashed border-border opacity-50">
+            <Icon icon="ph:archive-tray-light" className="text-6xl mb-4" />
+            <p className="font-bold text-sm uppercase tracking-widest">Registry Vault Empty</p>
           </div>
         ) : (
-          <motion.ul initial="hidden" animate="visible" variants={list}>
-            {documentList.map((document) => (
-              <motion.li
-                className="mb-2 flex flex-row items-center justify-between rounded-2xl bg-white bg-opacity-80 p-3 text-black"
-                key={document.id}
-                variants={item}
+          <AnimatePresence mode="popLayout">
+            {documentList.map((doc) => (
+              <motion.div
+                key={doc.id}
+                layout
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.9 }}
+                className="flex items-center justify-between p-5 bg-card border border-border rounded-3xl hover:shadow-xl transition-all group"
               >
-                <div>
-                  <h1 className="text-xl font-semibold">{document.filename}</h1>
-                  {new Date(document.dateCreated).toLocaleString()}
+                <div className="flex items-center gap-4">
+                  <div className="h-12 w-12 rounded-2xl bg-primary/5 flex items-center justify-center text-primary group-hover:bg-primary group-hover:text-primary-foreground transition-all">
+                    <Icon icon="ph:file-text-bold" className="text-xl" />
+                  </div>
+                  <div>
+                    <h3 className="font-black tracking-tight">{doc.filename}</h3>
+                    <div className="flex items-center gap-2">
+                      <span className="text-[0.65rem] font-bold text-muted-foreground uppercase tracking-widest">
+                        {new Date(doc.dateCreated).toLocaleDateString()}
+                      </span>
+                      {doc.category === "salary_slip" && (
+                         <span className="text-[0.5rem] bg-primary/10 text-primary px-2 py-0.5 rounded-full font-black uppercase tracking-widest">Financial</span>
+                      )}
+                    </div>
+                  </div>
                 </div>
-                <div className="flex flex-row gap-1 max-md:flex-col">
-                  <Button onClick={() => handleDownload(document)}>
-                    Download
+                
+                <div className="flex items-center gap-2">
+                  <Button variant="secondary" size="sm" className="rounded-xl font-black h-10 px-4" onClick={() => handleDownload(doc.id)}>
+                    <Icon icon="ph:download-simple-bold" className="mr-2" />
+                    Extract
                   </Button>
-                  <Button onClick={() => handleDelete(document)}>Delete</Button>
+                  <Button variant="ghost" size="sm" className="rounded-xl font-black h-10 w-10 p-0 text-destructive hover:bg-destructive/10" onClick={() => handleDelete(doc.id)}>
+                    <Icon icon="ph:trash-bold" />
+                  </Button>
                 </div>
-              </motion.li>
+              </motion.div>
             ))}
-          </motion.ul>
+          </AnimatePresence>
         )}
       </div>
-    </>
+    </div>
   );
 }
 
 export const getServerSideProps: GetServerSideProps = async (context) => {
-  const session = await getServerSession(context.req, context.res, authOptions);
-
-  // Authorization check
-  if (!session || session.user.role !== "HR" && session.user.role !== "ADMIN") {
-    return {
-      redirect: {
-        destination: "/unauthorized",
-        permanent: false,
-      },
-    };
+  const userFromProxy = await getProxyUser(context.req);
+  if (!userFromProxy || (userFromProxy.role !== "HR" && userFromProxy.role !== "ADMIN")) {
+    return { redirect: { destination: "/unauthorized", permanent: false } };
   }
 
-  try {
-    const username = context.params?.username as string;
+  const username = context.params?.username as string;
+  const user = await prisma.user.findUnique({ where: { username } });
+  if (!user) return { notFound: true };
 
-    const user = await prisma.user.findUnique({
-      where: {
-        username: username,
-      },
-    });
+  const documents = await prisma.mediaArtifact.findMany({
+    where: { userUsername: username },
+    orderBy: { dateCreated: "desc" },
+  });
 
-    if (!user) {
-      return {
-        notFound: true,
-      };
-    }
-
-    const documents = await prisma.document.findMany({
-      where: {
-        userUsername: username,
-      },
-      select: {
-        id: true,
-        filename: true,
-        userUsername: true,
-        dateCreated: true,
-      },
-    });
-
-    return {
-      props: {
-        user,
-        documents,
-      },
-    };
-  } catch (error) {
-    console.error("Error fetching user details:", error);
-    return { props: { error: "Failed to fetch user details" } };
-  }
+  return {
+    props: {
+      user: JSON.parse(JSON.stringify(user)),
+      documents: JSON.parse(JSON.stringify(documents)),
+    },
+  };
 };

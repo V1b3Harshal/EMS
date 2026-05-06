@@ -2,10 +2,12 @@ import type { NextApiRequest, NextApiResponse } from "next";
 import { prisma } from "@/lib/prisma";
 import bcrypt from "bcryptjs";
 import { getServerSession } from "next-auth/next";
-import { authOptions } from "../auth/[...nextauth]";
+import { authOptions } from "@/lib/auth-config";
 import { PrismaClientKnownRequestError } from "@prisma/client/runtime/library";
 import { sendEmail } from "@/lib/sendEmail";
 import busboy from "busboy";
+import fs from "fs";
+import path from "path";
 import {
   QualificationLevel,
   UserRole,
@@ -18,39 +20,13 @@ import {
   Position,
 } from "@prisma/client";
 
-// Disable default body parser to handle multipart/form-data
 export const config = {
   api: {
     bodyParser: false,
   },
 };
 
-// ─────────────────────────────────────────────────────────────
-// 1. Type Definitions
-// ─────────────────────────────────────────────────────────────
-
 interface FormFields {
-  firstName?: string;
-  middleName?: string;
-  lastName?: string;
-  dob?: string;
-  phoneNumber?: string;
-  email?: string;
-  nationality?: string;
-  gender?: string;
-  bloodGroup?: string;
-  role?: string;
-  department?: string;
-  position?: string;
-  workLocation?: string;
-  employmentType?: string;
-  joiningDate?: string;
-  emergencyContacts?: string;
-  qualifications?: string;
-  experiences?: string;
-  certifications?: string;
-  profileImageUrl?: string;
-  avatarImageUrl?: string;
   [key: string]: any;
 }
 
@@ -65,225 +41,102 @@ interface DocumentUpload {
   category: DocumentCategory;
 }
 
-// For storing to Prisma.employeeDocument
-interface EmployeeDocumentData {
-  filename: string;
-  data: Buffer;
-  size: number;
-  userUsername: string;
-  category: DocumentCategory;
-}
+const generateUsername = (firstName: string) => {
+  return `${firstName.toLowerCase()}${Math.floor(1000 + Math.random() * 9000)}`;
+};
 
-// ─────────────────────────────────────────────────────────────
-// 2. More Specific Interfaces for JSON data
-// ─────────────────────────────────────────────────────────────
+const generateSecurePassword = () => {
+  return Math.random().toString(36).slice(-10);
+};
 
-/** Emergency Contact JSON shape */
-interface EmergencyContactInput {
-  name?: string;
-  relationship?: string;
-  phoneNumber?: string;
-  email?: string;
-}
+const validateEmail = (email: string) => {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+};
 
-/** Qualification JSON shape */
-interface QualificationInput {
-  name?: string;
-  level?: QualificationLevel; // Schooling, Graduate, Masters, Doctorate, Other
-  specializations?: string[];
-  institution?: string;
-  startDate?: string;
-  endDate?: string;
-}
-
-/** Experience JSON shape */
-interface ExperienceInput {
-  jobTitle?: string;
-  company?: string;
-  description?: string;
-  startDate?: string; // required by DB
-  endDate?: string;
-}
-
-/** Certification JSON shape */
-interface CertificationInput {
-  name?: string;
-  issuingAuthority?: string;
-  licenseNumber?: string;
-  issueDate?: string;
-  expiryDate?: string;
-}
-
-// ─────────────────────────────────────────────────────────────
-// 3. Utility Functions
-// ─────────────────────────────────────────────────────────────
-
-function generateUsername(firstName: string): string {
-  const randomNumber = Math.floor(Math.random() * 90000) + 10000;
-  const formattedFirstName = firstName.toLowerCase().replace(/\s+/g, "");
-  return `${formattedFirstName}${randomNumber}`;
-}
-
-function validateEmail(email: string): boolean {
-  const re = /^[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}$/;
-  return re.test(String(email).toLowerCase());
-}
-
-function generateSecurePassword(length = 12): string {
-  const charset =
-    "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@#$%^&*()_+";
-  let password = "";
-  for (let i = 0; i < length; i++) {
-    const randomIndex = Math.floor(Math.random() * charset.length);
-    password += charset[randomIndex];
-  }
-  return password;
-}
-
-// A helper to parse arrays from JSON
-function safeJsonParse<T>(str: string | undefined): T[] {
-  if (!str) return [];
+const safeJsonParse = <T>(str: any): T[] => {
   try {
-    return JSON.parse(str) as T[];
-  } catch (e) {
-    console.error("JSON parse error:", e);
+    return typeof str === "string" ? JSON.parse(str) : [];
+  } catch {
     return [];
   }
-}
-
-// ─────────────────────────────────────────────────────────────
-// 4. The Main Handler
-// ─────────────────────────────────────────────────────────────
+};
 
 export default async function handle(req: NextApiRequest, res: NextApiResponse) {
-  // 1) Check authentication
   const session = await getServerSession(req, res, authOptions);
   if (!session || session.user.role !== "ADMIN") {
-    return res.status(401).json({ message: "Unauthorized" });
+    return res.status(401).json({ message: "Unauthorized access protocols denied." });
   }
 
-  // 2) Check method
   if (req.method !== "POST") {
-    return res.status(405).json({ message: "Method Not Allowed" });
+    return res.status(405).json({ message: "Method logic not permitted." });
   }
 
-  // 3) Initialize Busboy
-  const bb = busboy({
-    headers: req.headers,
-    limits: {
-      files: 100, // up to 100 files
-      fileSize: 200 * 1024 * 1024, // 200MB per file
-    },
-  });
-
-  // 4) Storage for fields & documents
+  const bb = busboy({ headers: req.headers, limits: { files: 100, fileSize: 200 * 1024 * 1024 } });
   const fields: FormFields = {};
   const documentsMap: Record<string, Record<number, DocumentUpload>> = {};
 
-  // 5) Parse form
   const parseForm = () =>
     new Promise<void>((resolve, reject) => {
-      // Handle text fields
+      const filePromises: Promise<void>[] = [];
+
       bb.on("field", (fieldname, value) => {
-        // e.g. "documents[resume][0][displayName]" or "firstName"
         const docMatch = fieldname.match(/^documents\[(.+?)\]\[(\d+)\]\[(.+?)\]$/);
         if (docMatch) {
-          const [_, docCategory, docIndexStr, docField] = docMatch;
-          const docIndex = parseInt(docIndexStr, 10);
-          if (!documentsMap[docCategory]) {
-            documentsMap[docCategory] = {};
-          }
-          if (!documentsMap[docCategory][docIndex]) {
-            documentsMap[docCategory][docIndex] = {
-              category: Object.values(DocumentCategory).includes(
-                docCategory as DocumentCategory
-              )
-                ? (docCategory as DocumentCategory)
-                : DocumentCategory.others,
-            };
-          }
-
-          if (docField === "displayName") {
-            documentsMap[docCategory][docIndex].displayName = value;
-          } else if (docField === "category") {
-            documentsMap[docCategory][docIndex].category = Object.values(DocumentCategory).includes(
-              value as DocumentCategory
-            )
-              ? (value as DocumentCategory)
-              : DocumentCategory.others;
-          }
+          const [_, cat, idxStr, field] = docMatch;
+          const idx = parseInt(idxStr, 10);
+          if (!documentsMap[cat]) documentsMap[cat] = {};
+          if (!documentsMap[cat][idx]) documentsMap[cat][idx] = { category: cat as any };
+          if (field === "displayName") documentsMap[cat][idx].displayName = value;
         } else {
-          // Normal field
-          fields[fieldname] = value;
+          const nestedMatch = fieldname.match(/^(.+?)\[(.+?)\]$/);
+          if (nestedMatch) {
+            const [_, parent, child] = nestedMatch;
+            if (!fields[parent]) fields[parent] = {};
+            fields[parent][child] = value;
+          } else {
+            fields[fieldname] = value;
+          }
         }
       });
 
-      // Handle files
       bb.on("file", (fieldname, file, info) => {
-        const { filename, mimeType } = info;
-        const allowedFileTypes = [
-          "application/pdf",
-          "application/msword",
-          "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-          "image/jpeg",
-          "image/png",
-          "application/vnd.ms-excel",
-          "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-          "text/plain",
-          "text/csv",
-        ];
+        const { filename } = info;
+        const chunks: Buffer[] = [];
 
-        if (!allowedFileTypes.includes(mimeType)) {
-          file.resume(); // discard
-          return reject(new Error(`Invalid file type: ${mimeType}`));
-        }
+        const filePromise = new Promise<void>((fResolve) => {
+          file.on("data", (d) => chunks.push(d));
+          file.on("end", () => {
+            const buffer = Buffer.concat(chunks);
+            
+            if (fieldname === "profileImage") {
+              fields.profileImage = { filename, buffer };
+            } else {
+              const docMatch = fieldname.match(/^documents\[(.+?)\]\[(\d+)\]\[file\]$/);
+              if (docMatch) {
+                const [_, cat, idxStr] = docMatch;
+                const idx = parseInt(idxStr, 10);
+                if (!documentsMap[cat]) documentsMap[cat] = {};
+                if (!documentsMap[cat][idx]) documentsMap[cat][idx] = { category: cat as any };
+                documentsMap[cat][idx].file = { filename, buffer };
+              }
+            }
+            fResolve();
+          });
+        });
+        
+        filePromises.push(filePromise);
+      });
 
-        const docMatch = fieldname.match(/^documents\[(.+?)\]\[(\d+)\]\[file\]$/);
-        if (!docMatch) {
-          file.resume(); // skip
-          return;
-        }
-
-        const [_, docCategory, docIndexStr] = docMatch;
-        const docIndex = parseInt(docIndexStr, 10);
-
-        if (!documentsMap[docCategory]) {
-          documentsMap[docCategory] = {};
-        }
-        if (!documentsMap[docCategory][docIndex]) {
-          documentsMap[docCategory][docIndex] = {
-            category: Object.values(DocumentCategory).includes(
-              docCategory as DocumentCategory
-            )
-              ? (docCategory as DocumentCategory)
-              : DocumentCategory.others,
-          };
-        }
-
-        const fileBuffers: Buffer[] = [];
-        file.on("data", (data: Buffer) => fileBuffers.push(data));
-        file.on("error", (err) => {
-          console.error("File stream error:", err);
+      bb.on("finish", async () => {
+        try {
+          await Promise.all(filePromises);
+          resolve();
+        } catch (err) {
           reject(err);
-        });
-        file.on("end", () => {
-          const buffer = Buffer.concat(fileBuffers);
-          documentsMap[docCategory][docIndex].file = {
-            filename,
-            buffer,
-          };
-        });
+        }
       });
 
-      bb.on("error", (err) => {
-        console.error("Busboy error:", err);
-        reject(err);
-      });
-
-      bb.on("finish", () => {
-        resolve();
-      });
-
+      bb.on("error", reject);
       req.pipe(bb);
     });
 
@@ -291,305 +144,160 @@ export default async function handle(req: NextApiRequest, res: NextApiResponse) 
     await parseForm();
 
     const {
-      firstName,
-      middleName,
-      lastName,
-      email,
-      phoneNumber,
-      role,
-      dob,
-      department,
-      position,
-      nationality,
-      gender,
-      bloodGroup,
-      workLocation,
-      employmentType,
-      joiningDate,
-      emergencyContacts,
-      qualifications,
-      experiences,
-      certifications,
-      profileImageUrl,
-      avatarImageUrl,
+      firstName, lastName, email, phoneNumber, role, dob,
+      department, position, nationality, gender, bloodGroup,
+      workLocation, employmentType, joiningDate,
+      emergencyContacts, qualifications, experiences, certifications
     } = fields;
 
-    // Validate required fields
-    if (
-      !firstName ||
-      !lastName ||
-      !email ||
-      !phoneNumber ||
-      !role ||
-      !department ||
-      !position
-    ) {
-      return res.status(400).json({ message: "Missing required fields" });
+    if (!firstName || !lastName || !email || !phoneNumber || !role || !department || !position) {
+      return res.status(400).json({ message: "Mandatory synchronization fields missing." });
     }
 
-    // Validate email
     if (!validateEmail(email)) {
-      return res.status(400).json({ message: "Invalid email format" });
+      return res.status(400).json({ message: "Invalid identity email format." });
     }
 
-    // ───────────────────────────────────────────────────────
-    // Pre-check for duplicate email
-    // ───────────────────────────────────────────────────────
-    const existingUser = await prisma.user.findUnique({
-      where: { email },
-    });
-    if (existingUser) {
-      return res.status(409).json({ message: "The email is already in use." });
-    }
-
-    // Optionally, you could also pre-check for username conflicts
-    let username = generateUsername(firstName);
-    const existingUsername = await prisma.user.findUnique({
-      where: { username },
-    });
-    // If a conflict exists, regenerate username (this is a simple example; you may loop until unique)
-    if (existingUsername) {
-      username = generateUsername(firstName);
-    }
-
-    // ───────────────────────────────────────────────────────
-    // Build address objects from individual fields (no JSON parsing)
-    // ───────────────────────────────────────────────────────
-    const parsedResidentialAddress = {
-      flat: fields["residentialAddress_flat"] || "",
-      street: fields["residentialAddress_street"] || "",
-      landmark: fields["residentialAddress_landmark"] || "",
-      city: fields["residentialAddress_city"] || "",
-      district: fields["residentialAddress_district"] || "",
-      state: fields["residentialAddress_state"] || "",
-      pin: fields["residentialAddress_pin"] || "",
-    };
-
-    const parsedPermanentAddress = {
-      flat: fields["permanentAddress_flat"] || "",
-      street: fields["permanentAddress_street"] || "",
-      landmark: fields["permanentAddress_landmark"] || "",
-      city: fields["permanentAddress_city"] || "",
-      district: fields["permanentAddress_district"] || "",
-      state: fields["permanentAddress_state"] || "",
-      pin: fields["permanentAddress_pin"] || "",
-    };
-
-    // Parse arrays from JSON strings
-    const parsedEmergencyContacts = safeJsonParse<EmergencyContactInput>(emergencyContacts);
-    const parsedQualifications = safeJsonParse<QualificationInput>(qualifications);
-    const parsedExperiences = safeJsonParse<ExperienceInput>(experiences);
-    const parsedCertifications = safeJsonParse<CertificationInput>(certifications);
-
-    // Generate password and hash it
+    const username = generateUsername(firstName);
     const generatedPassword = generateSecurePassword();
     const hashedPassword = await bcrypt.hash(generatedPassword, 10);
 
-    // Validate enumerations
-    const validRoles: UserRole[] = ["ADMIN", "HR", "EMPLOYEE"];
-    if (!validRoles.includes(role as UserRole)) {
-      return res.status(400).json({ message: "Invalid role" });
-    }
+    const parsedEmergencyContacts = safeJsonParse(emergencyContacts);
+    const parsedQualifications = safeJsonParse(qualifications);
+    const parsedExperiences = safeJsonParse(experiences);
+    const parsedCertifications = safeJsonParse(certifications);
 
-    const validGenders: Gender[] = ["M", "F", "Other"];
-    if (gender && !validGenders.includes(gender as Gender)) {
-      return res.status(400).json({ message: "Invalid gender" });
-    }
-
-    const validBloodGroups: BloodGroup[] = [
-      "A_POSITIVE",
-      "A_NEGATIVE",
-      "B_POSITIVE",
-      "B_NEGATIVE",
-      "AB_POSITIVE",
-      "AB_NEGATIVE",
-      "O_POSITIVE",
-      "O_NEGATIVE",
-      "UNKNOWN",
-    ];
-    if (bloodGroup && !validBloodGroups.includes(bloodGroup as BloodGroup)) {
-      return res.status(400).json({ message: "Invalid blood group" });
-    }
-
-    const validEmploymentTypes: EmploymentType[] = [
-      "FULL_TIME",
-      "PART_TIME",
-      "CONTRACT",
-      "INTERN",
-      "OTHER",
-    ];
-    if (
-      employmentType &&
-      !validEmploymentTypes.includes(employmentType as EmploymentType)
-    ) {
-      return res.status(400).json({ message: "Invalid employment type" });
-    }
-
-    const validPositions: Position[] = [
-      Position.Software_Development_Engineer,
-      Position.Embedded_Software_Development_Engineer,
-      Position.Hardware_Engineer,
-      Position.Chief_Technology_Officer,
-      Position.Chief_Executive_Officer,
-      Position.Project_Manager,
-    ];
-    if (position && !validPositions.includes(position as Position)) {
-      return res.status(400).json({ message: "Invalid position" });
-    }
-
-    const validWorkLocations: WorkLocation[] = [
-      WorkLocation.NaviMumbai,
-      WorkLocation.Delhi,
-      WorkLocation.Kochi,
-      WorkLocation.Remote,
-    ];
-    if (workLocation && !validWorkLocations.includes(workLocation as WorkLocation)) {
-      return res.status(400).json({ message: "Invalid work location" });
-    }
-
-    const validDepartments: Department[] = [
-      Department.Admin,
-      Department.HR,
-      Department.Software,
-      Department.Hardware,
-      Department.Production,
-    ];
-    if (department && !validDepartments.includes(department as Department)) {
-      return res.status(400).json({ message: "Invalid department" });
-    }
-
-    // Create the user in DB with nested address creation
-    const newUser = await prisma.user.create({
-      data: {
-        username,
-        firstName,
-        middleName,
-        lastName,
-        password: hashedPassword,
-        email,
-        phoneNumber,
-        leaveBalance: 28,
-        role: role as UserRole,
-        gender: gender ? (gender as Gender) : undefined,
-        bloodGroup: bloodGroup ? (bloodGroup as BloodGroup) : undefined,
-        employmentType: employmentType ? (employmentType as EmploymentType) : undefined,
-        dob: dob ? new Date(dob) : undefined,
-        residentialAddress: {
-          create: parsedResidentialAddress,
-        },
-        permanentAddress: {
-          create: parsedPermanentAddress,
-        },
-        department: department ? (department as Department) : undefined,
-        position: position ? (position as Position) : undefined,
-        nationality,
-        workLocation: workLocation ? (workLocation as WorkLocation) : undefined,
-        joiningDate: joiningDate ? new Date(joiningDate) : undefined,
-        profileImageUrl: profileImageUrl || "",
-        avatarImageUrl: avatarImageUrl || "",
-      },
-    });
-
-    // Create emergency contacts
-    if (parsedEmergencyContacts.length > 0) {
-      await prisma.emergencyContact.createMany({
-        data: parsedEmergencyContacts.map((ec) => ({
-          name: ec.name || "",
-          relationship: ec.relationship || "",
-          phoneNumber: ec.phoneNumber || "",
-          email: ec.email || "",
-          userUsername: newUser.username,
-        })),
+    // Atomic Transaction for Data Integrity
+    const result = await prisma.$transaction(async (tx) => {
+      // 1. Create Core User Matrix
+      const newUser = await tx.user.create({
+        data: {
+          username,
+          firstName,
+          lastName,
+          email,
+          phoneNumber,
+          password: hashedPassword,
+          role: role as UserRole,
+          department: department as Department,
+          position: position as Position,
+          gender: gender as Gender,
+          bloodGroup: bloodGroup as BloodGroup,
+          workLocation: workLocation as WorkLocation,
+          employmentType: employmentType as EmploymentType,
+          nationality,
+          dob: dob ? new Date(dob) : undefined,
+          joiningDate: joiningDate ? new Date(joiningDate) : undefined,
+          leaveBalance: 28,
+          profileImageUrl: fields.profileImage ? `/uploads/profiles/${username}_${fields.profileImage.filename}` : null,
+          avatarImageUrl: fields.profileImage ? `/uploads/profiles/${username}_${fields.profileImage.filename}` : null,
+          residentialAddress: {
+            create: {
+              flat: fields.residentialAddress?.flat || "",
+              street: fields.residentialAddress?.street || "",
+              city: fields.residentialAddress?.city || "",
+              state: fields.residentialAddress?.state || "",
+              pin: fields.residentialAddress?.pin || "",
+              landmark: fields.residentialAddress?.landmark || "",
+              district: fields.residentialAddress?.district || "",
+            }
+          },
+          permanentAddress: {
+            create: {
+              flat: fields.permanentAddress?.flat || fields.residentialAddress?.flat || "",
+              street: fields.permanentAddress?.street || fields.residentialAddress?.street || "",
+              city: fields.permanentAddress?.city || fields.residentialAddress?.city || "",
+              state: fields.permanentAddress?.state || fields.residentialAddress?.state || "",
+              pin: fields.permanentAddress?.pin || fields.residentialAddress?.pin || "",
+              landmark: fields.permanentAddress?.landmark || fields.residentialAddress?.landmark || "",
+              district: fields.permanentAddress?.district || fields.residentialAddress?.district || "",
+            }
+          }
+        }
       });
-    }
 
-    // Create qualifications
-    if (parsedQualifications.length > 0) {
-      await prisma.qualification.createMany({
-        data: parsedQualifications.map((q) => ({
-          name: q.name || "",
-          level: q.level ?? QualificationLevel.Other,
-          specializations: q.specializations ?? [],
-          institution: q.institution ?? "",
-          username: newUser.username,
-          startDate: q.startDate ? new Date(q.startDate) : null,
-          endDate: q.endDate ? new Date(q.endDate) : null,
-        })),
-      });
-    }
+      // 2. Link Extended Protocols
+      if (parsedEmergencyContacts.length > 0) {
+        await tx.emergencyContact.createMany({
+          data: parsedEmergencyContacts.map((ec: any) => ({
+            ...ec,
+            userUsername: newUser.username
+          }))
+        });
+      }
 
-    // Create experiences
-    if (parsedExperiences.length > 0) {
-      for (const exp of parsedExperiences) {
-        if (!exp.startDate) {
-          return res.status(400).json({ message: "Experience startDate is required." });
+      if (parsedQualifications.length > 0) {
+        await tx.qualification.createMany({
+          data: parsedQualifications.map((q: any) => ({
+            ...q,
+            username: newUser.username,
+            startDate: q.startDate ? new Date(q.startDate) : null,
+            endDate: q.endDate ? new Date(q.endDate) : null,
+          }))
+        });
+      }
+
+      if (parsedExperiences.length > 0) {
+        await tx.experience.createMany({
+          data: parsedExperiences.map((exp: any) => ({
+            ...exp,
+            username: newUser.username,
+            startDate: new Date(exp.startDate),
+            endDate: exp.endDate ? new Date(exp.endDate) : null,
+          }))
+        });
+      }
+
+      if (parsedCertifications.length > 0) {
+        await tx.certification.createMany({
+          data: parsedCertifications.map((cert: any) => ({
+            ...cert,
+            username: newUser.username,
+            issueDate: cert.issueDate ? new Date(cert.issueDate) : null,
+            expiryDate: cert.expiryDate ? new Date(cert.expiryDate) : null,
+          }))
+        });
+      }
+
+      // 3. Archive Documents
+      const docsToCreate = [];
+      for (const cat of Object.keys(documentsMap)) {
+        for (const idx of Object.keys(documentsMap[cat])) {
+          const doc = documentsMap[cat][idx as any];
+          if (doc.file) {
+            docsToCreate.push({
+              filename: doc.displayName || doc.file.filename,
+              data: doc.file.buffer,
+              size: doc.file.buffer.length,
+              userUsername: newUser.username,
+              category: doc.category as DocumentCategory,
+            });
+          }
         }
       }
 
-      await prisma.experience.createMany({
-        data: parsedExperiences.map((exp) => ({
-          jobTitle: exp.jobTitle || "",
-          company: exp.company || "",
-          startDate: new Date(exp.startDate as string),
-          endDate: exp.endDate ? new Date(exp.endDate) : null,
-          description: exp.description || "",
-          username: newUser.username,
-        })),
-      });
-    }
-
-    // Create certifications
-    if (parsedCertifications.length > 0) {
-      await prisma.certification.createMany({
-        data: parsedCertifications.map((cert) => ({
-          name: cert.name || "",
-          issuingAuthority: cert.issuingAuthority || "",
-          licenseNumber: cert.licenseNumber || "",
-          issueDate: cert.issueDate ? new Date(cert.issueDate) : null,
-          expiryDate: cert.expiryDate ? new Date(cert.expiryDate) : null,
-          username: newUser.username,
-        })),
-      });
-    }
-
-    // Create documents
-    const docsToCreate: EmployeeDocumentData[] = [];
-    for (const cat of Object.keys(documentsMap)) {
-      const docIndices = Object.keys(documentsMap[cat]);
-      for (const idxStr of docIndices) {
-        const idx = parseInt(idxStr, 10);
-        const docObj = documentsMap[cat][idx];
-        if (!docObj.file) continue; // no file uploaded
-        const category = docObj.category || DocumentCategory.others;
-
-        docsToCreate.push({
-          filename: docObj.displayName || docObj.file.filename,
-          data: docObj.file.buffer,
-          size: docObj.file.buffer.length,
-          userUsername: newUser.username,
-          category,
-        });
+      if (docsToCreate.length > 0) {
+        await tx.mediaArtifact.createMany({ data: docsToCreate });
       }
-    }
-    if (docsToCreate.length > 0) {
-      await prisma.employeeDocument.createMany({
-        data: docsToCreate,
-      });
+
+      return newUser;
+    });
+
+    if (fields.profileImage) {
+      const uploadDir = path.join(process.cwd(), "public", "uploads", "profiles");
+      if (!fs.existsSync(uploadDir)) fs.mkdirSync(uploadDir, { recursive: true });
+      const filePath = path.join(uploadDir, `${username}_${fields.profileImage.filename}`);
+      fs.writeFileSync(filePath, fields.profileImage.buffer);
     }
 
-    // Send email with credentials
     await sendEmail(email, username, generatedPassword);
+    return res.status(200).json({ username: result.username });
 
-    return res.status(200).json({ username: newUser.username });
   } catch (error: any) {
-    if (error instanceof PrismaClientKnownRequestError) {
-      if (error.code === "P2002") {
-        const target = error.meta?.target;
-        const field = Array.isArray(target) ? target.join(", ") : target;
-        return res.status(409).json({ message: `The ${field} is already in use.` });
-      }
+    console.error("Critical Backend Protocol Failure:", error);
+    if (error instanceof PrismaClientKnownRequestError && error.code === "P2002") {
+      return res.status(409).json({ message: "Identity conflict: Email or Identifier already exists in the matrix." });
     }
-    console.error("Failed to create user:", error);
-    return res.status(500).json({ message: "Failed to create user" });
+    return res.status(500).json({ message: "System-level synchronization failure." });
   }
 }

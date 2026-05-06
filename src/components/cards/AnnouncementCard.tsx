@@ -1,6 +1,9 @@
+// src/components/cards/AnnouncementCard.tsx
 "use client";
 
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState } from "react";
+import useSWR from "swr";
+import { defaultFetcher } from "@/lib/fetcher";
 import Link from "next/link";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
@@ -10,6 +13,7 @@ import { useSession } from "next-auth/react";
 import { motion, AnimatePresence } from "framer-motion";
 import { ExtendedAnnouncement } from "@/types/ExtendedAnnouncement";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Icon } from "@iconify/react";
 
 type TabType = "latest" | "pinned" | "archived";
 
@@ -28,172 +32,121 @@ const AnnouncementCard: React.FC = () => {
   const { data: session } = useSession();
   const userRole = session?.user?.role || "";
 
-  const [announcements, setAnnouncements] = useState<ExtendedAnnouncement[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [selectedTab, setSelectedTab] = useState<TabType>("latest");
+  const { data, isLoading, mutate } = useSWR("/api/announcements", defaultFetcher, {
+    refreshInterval: 60000, // Poll every 60s, SWR handles background updates
+  });
 
-  // Add separate state for latest pagination
+  const announcements: ExtendedAnnouncement[] = Array.isArray(data) 
+    ? data 
+    : (data?.announcements || []);
+
+  const [selectedTab, setSelectedTab] = useState<TabType>("latest");
   const [latestPage, setLatestPage] = useState<number>(1);
   const [pinnedPage, setPinnedPage] = useState<number>(1);
   const [archivedPage, setArchivedPage] = useState<number>(1);
-  const [highlightPinnedId, setHighlightPinnedId] = useState<string | null>(null);
 
-  const fetchAnnouncements = useCallback(async () => {
-    try {
-      const res = await fetch("/api/announcements");
-      const data = await res.json();
-      if (Array.isArray(data)) {
-        setAnnouncements(data);
-      } else if (data && Array.isArray(data.announcements)) {
-        setAnnouncements(data.announcements);
-      } else {
-        setAnnouncements([]);
-      }
-    } catch (error) {
-      console.error(error);
-    }
-  }, []);
-
-  useEffect(() => {
-    fetchAnnouncements();
-    const interval = setInterval(fetchAnnouncements, 15000);
-    return () => clearInterval(interval);
-  }, [fetchAnnouncements]);
-
-  // Check for new pinned announcements (created within last 5 minutes)
-  useEffect(() => {
-    const pinned = announcements.filter((a) => a.pinned && !a.archived);
-    const newThreshold = 5 * 60 * 1000; // 5 minutes in milliseconds
-    const now = Date.now();
-    const newPinned = pinned.find(
-      (a) => now - new Date(a.dateCreated).getTime() < newThreshold
-    );
-    if (newPinned) {
-      setSelectedTab("pinned");
-      setHighlightPinnedId(newPinned.id);
-      const timer = setTimeout(() => {
-        setHighlightPinnedId(null);
-      }, 5000);
-      return () => clearTimeout(timer);
-    }
-  }, [announcements]);
-
-  // Updated function to only filter announcements based on the tab.
   const getAnnouncementsForTab = (tab: TabType) => {
-    if (tab === "latest") {
-      return announcements.filter((a) => !a.archived && !a.pinned);
-    }
-    if (tab === "pinned") {
-      return announcements.filter((a) => a.pinned && !a.archived);
-    }
-    if (tab === "archived") {
-      return announcements.filter((a) => a.archived);
-    }
+    if (tab === "latest") return announcements.filter((a) => !a.archived && !a.pinned);
+    if (tab === "pinned") return announcements.filter((a) => a.pinned && !a.archived);
+    if (tab === "archived") return announcements.filter((a) => a.archived);
     return [];
   };
 
-  // Pagination logic for latest announcements
   const latestData = getAnnouncementsForTab("latest");
   const totalLatestPages = Math.ceil(latestData.length / ITEMS_PER_PAGE);
-  const paginatedLatestData = latestData.slice(
-    (latestPage - 1) * ITEMS_PER_PAGE,
-    latestPage * ITEMS_PER_PAGE
-  );
+  const paginatedLatestData = latestData.slice((latestPage - 1) * ITEMS_PER_PAGE, latestPage * ITEMS_PER_PAGE);
 
-  // Pagination logic for pinned announcements
   const pinnedData = getAnnouncementsForTab("pinned");
   const totalPinnedPages = Math.ceil(pinnedData.length / ITEMS_PER_PAGE);
-  const paginatedPinnedData = pinnedData.slice(
-    (pinnedPage - 1) * ITEMS_PER_PAGE,
-    pinnedPage * ITEMS_PER_PAGE
-  );
+  const paginatedPinnedData = pinnedData.slice((pinnedPage - 1) * ITEMS_PER_PAGE, pinnedPage * ITEMS_PER_PAGE);
 
-  // Pagination logic for archived announcements
   const archivedData = getAnnouncementsForTab("archived");
   const totalArchivedPages = Math.ceil(archivedData.length / ITEMS_PER_PAGE);
-  const paginatedArchivedData = archivedData.slice(
-    (archivedPage - 1) * ITEMS_PER_PAGE,
-    archivedPage * ITEMS_PER_PAGE
-  );
+  const paginatedArchivedData = archivedData.slice((archivedPage - 1) * ITEMS_PER_PAGE, archivedPage * ITEMS_PER_PAGE);
 
   const handlePinToggle = async (announcement: ExtendedAnnouncement) => {
+    // Optimistic UI update
+    const updatedAnnouncements = announcements.map(a => 
+      a.id === announcement.id ? { ...a, pinned: !a.pinned } : a
+    );
+    mutate({ announcements: updatedAnnouncements }, false);
+
     try {
-      setLoading(true);
       const res = await fetch("/api/announcements/pin", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id: announcement.id, pinned: !announcement.pinned }),
       });
       if (!res.ok) throw new Error("Failed to update pin state");
-      setAnnouncements((prev) =>
-        prev.map((a) =>
-          a.id === announcement.id ? { ...a, pinned: !a.pinned } : a
-        )
-      );
+      mutate();
     } catch (error) {
       console.error(error);
-    } finally {
-      setLoading(false);
+      mutate();
     }
   };
 
   const handleDeleteAnnouncement = async (id: string) => {
+    // Optimistic UI update
+    const updatedAnnouncements = announcements.filter(a => a.id !== id);
+    mutate({ announcements: updatedAnnouncements }, false);
+
     try {
-      setLoading(true);
       const res = await fetch("/api/announcements/delete", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ announcementID: id }),
       });
       if (!res.ok) throw new Error("Failed to delete announcement");
-      await res.json();
-      setAnnouncements((prev) => prev.filter((a) => a.id !== id));
+      mutate();
     } catch (error) {
       console.error(error);
-    } finally {
-      setLoading(false);
+      mutate();
     }
   };
 
   const renderAnnouncementItem = (a: ExtendedAnnouncement) => {
     const plainText = stripHTML(a.text);
-    // If this is a pinned announcement that should be highlighted, add a ring.
-    const highlightClass =
-      selectedTab === "pinned" && highlightPinnedId === a.id
-        ? "ring-2 ring-yellow-500"
-        : "";
+    
     return (
       <motion.div
         key={a.id}
-        initial={{ opacity: 0, y: 2 }}
-        animate={{ opacity: 1, y: 0 }}
-        exit={{ opacity: 0, y: 2 }}
-        transition={{ duration: 0.1 }}
-        className={`p-1 border rounded mb-1 bg-white dark:bg-gray-700 shadow-sm ${highlightClass}`}
+        initial={{ opacity: 0, x: -10 }}
+        animate={{ opacity: 1, x: 0 }}
+        exit={{ opacity: 0, x: 10 }}
+        className="group p-6 rounded-3xl border border-border bg-card hover:border-primary/20 hover:bg-primary/5 transition-all duration-300 relative overflow-hidden"
       >
-        <div className="flex justify-between items-center">
-          <h3 className="font-semibold text-sm">{a.title}</h3>
+        {a.pinned && (
+           <div className="absolute top-0 left-0 w-1 h-full bg-primary" />
+        )}
+
+        <div className="flex justify-between items-start mb-2">
+          <div className="space-y-1">
+             <h3 className="font-bold text-sm tracking-tight text-foreground group-hover:text-primary transition-colors">{a.title}</h3>
+             <div className="flex items-center space-x-2 text-[0.6rem] font-black text-muted-foreground uppercase tracking-widest">
+                <Icon icon="ph:calendar-blank-bold" />
+                <span>{new Date(a.dateCreated).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}</span>
+             </div>
+          </div>
           {(userRole === "HR" || userRole === "ADMIN") && (
-            <div className="flex space-x-1">
-              <Button variant="outline" size="xs" onClick={() => handlePinToggle(a)}>
-                {a.pinned ? "Unpin" : "Pin"}
+            <div className="flex space-x-1 opacity-0 group-hover:opacity-100 transition-opacity">
+              <Button variant="ghost" size="icon" onClick={() => handlePinToggle(a)} className="h-8 w-8 rounded-xl hover:bg-primary/10 text-primary">
+                <Icon icon={a.pinned ? "ph:push-pin-fill" : "ph:push-pin-bold"} />
               </Button>
-              <Button variant="destructive" size="xs" onClick={() => handleDeleteAnnouncement(a.id)}>
-                Delete
+              <Button variant="ghost" size="icon" onClick={() => handleDeleteAnnouncement(a.id)} className="h-8 w-8 rounded-xl hover:bg-destructive/10 text-destructive">
+                <Icon icon="ph:trash-bold" />
               </Button>
             </div>
           )}
         </div>
-        <p className="mt-1 text-[10px] text-gray-600 dark:text-gray-300 truncate">
+
+        <p className="text-xs text-muted-foreground font-medium leading-relaxed line-clamp-2 mb-4">
           {plainText}
         </p>
-        <div className="mt-1 flex justify-between items-center">
-          <span className="text-[9px] text-gray-400">
-            {new Date(a.dateCreated).toLocaleDateString()}
-          </span>
+
+        <div className="flex justify-end">
           <Link href={`/announcements/${a.id}`}>
-            <Button variant="link" size="xs">
-              Read More
+            <Button variant="link" className="h-auto p-0 text-xs font-bold uppercase tracking-widest text-primary hover:no-underline hover:translate-x-1 transition-all">
+              Details <Icon icon="ph:arrow-right-bold" className="ml-1" />
             </Button>
           </Link>
         </div>
@@ -202,112 +155,67 @@ const AnnouncementCard: React.FC = () => {
   };
 
   return (
-    <Card className="bg-white dark:bg-gray-800 shadow-lg p-2 rounded-lg">
-      <CardHeader className="p-1">
-        <CardTitle className="text-sm">Announcements</CardTitle>
-      </CardHeader>
-      <CardContent className="px-2 py-2">
-        <Tabs value={selectedTab} onValueChange={(val) => setSelectedTab(val as TabType)}>
-          <TabsList className="mb-1 flex gap-1">
-            <TabsTrigger value="latest" className="text-xs px-2">
-              Latest
-            </TabsTrigger>
-            <TabsTrigger value="pinned" className="text-xs px-2">
-              Pinned
-            </TabsTrigger>
-            <TabsTrigger value="archived" className="text-xs px-2">
-              Archived
-            </TabsTrigger>
+    <Card className="overflow-hidden border border-border bg-card/50 backdrop-blur-md rounded-[2.5rem] shadow-xl flex flex-col min-h-[500px]">
+      <CardHeader className="p-8 pb-4">
+        <div className="space-y-1 mb-6">
+          <CardTitle className="text-xl font-black tracking-tight text-foreground">Announcements</CardTitle>
+          <p className="text-xs font-medium text-muted-foreground uppercase tracking-widest">Official communications</p>
+        </div>
+        
+        <Tabs value={selectedTab} onValueChange={(val) => setSelectedTab(val as TabType)} className="w-full">
+          <TabsList className="grid w-full grid-cols-3 p-1 rounded-2xl bg-muted/50 border border-border h-12">
+            <TabsTrigger value="latest" className="rounded-xl text-[0.65rem] font-black uppercase tracking-widest data-[state=active]:bg-card data-[state=active]:text-primary data-[state=active]:shadow-sm">Latest</TabsTrigger>
+            <TabsTrigger value="pinned" className="rounded-xl text-[0.65rem] font-black uppercase tracking-widest data-[state=active]:bg-card data-[state=active]:text-primary data-[state=active]:shadow-sm">Pinned</TabsTrigger>
+            <TabsTrigger value="archived" className="rounded-xl text-[0.65rem] font-black uppercase tracking-widest data-[state=active]:bg-card data-[state=active]:text-primary data-[state=active]:shadow-sm">Archived</TabsTrigger>
           </TabsList>
-
-          {/* Latest Tab */}
-          <TabsContent value="latest">
-            {loading ? (
-              <div className="space-y-2">
-                <Skeleton className="h-6 w-full animate-pulse" />
-                <Skeleton className="h-6 w-full animate-pulse" />
-                <Skeleton className="h-6 w-full animate-pulse" />
-              </div>
-            ) : !loading && latestData.length === 0 ? (
-              <p className="text-gray-500 text-[10px]">No announcements found.</p>
-            ) : (
-              <>
-                <AnimatePresence>
-                  {paginatedLatestData.map(renderAnnouncementItem)}
-                </AnimatePresence>
-                {totalLatestPages > 1 && (
-                  <div className="mt-1 flex justify-center text-xs">
-                    <CustomPagination
-                      currentPage={latestPage}
-                      totalPages={totalLatestPages}
-                      onPageChange={(page: number) => setLatestPage(page)}
-                    />
-                  </div>
-                )}
-              </>
-            )}
-          </TabsContent>
-
-          {/* Pinned Tab */}
-          <TabsContent value="pinned">
-            {loading ? (
-              <div className="space-y-2">
-                <Skeleton className="h-6 w-full animate-pulse" />
-                <Skeleton className="h-6 w-full animate-pulse" />
-                <Skeleton className="h-6 w-full animate-pulse" />
-              </div>
-            ) : !loading && pinnedData.length === 0 ? (
-              <p className="text-gray-500 text-[10px]">No pinned announcements found.</p>
-            ) : (
-              <>
-                <AnimatePresence>
-                  {paginatedPinnedData.map(renderAnnouncementItem)}
-                </AnimatePresence>
-                {totalPinnedPages > 1 && (
-                  <div className="mt-1 flex justify-center text-xs">
-                    <CustomPagination
-                      currentPage={pinnedPage}
-                      totalPages={totalPinnedPages}
-                      onPageChange={(page: number) => setPinnedPage(page)}
-                    />
-                  </div>
-                )}
-              </>
-            )}
-          </TabsContent>
-
-          {/* Archived Tab */}
-          <TabsContent value="archived">
-            {loading ? (
-              <div className="space-y-2">
-                <Skeleton className="h-6 w-full animate-pulse" />
-                <Skeleton className="h-6 w-full animate-pulse" />
-                <Skeleton className="h-6 w-full animate-pulse" />
-              </div>
-            ) : !loading && archivedData.length === 0 ? (
-              <p className="text-gray-500 text-[10px]">No archived announcements found.</p>
-            ) : (
-              <>
-                <AnimatePresence>
-                  {paginatedArchivedData.map(renderAnnouncementItem)}
-                </AnimatePresence>
-                {totalArchivedPages > 1 && (
-                  <div className="mt-1 flex justify-center text-xs">
-                    <CustomPagination
-                      currentPage={archivedPage}
-                      totalPages={totalArchivedPages}
-                      onPageChange={(page: number) => setArchivedPage(page)}
-                    />
-                  </div>
-                )}
-              </>
-            )}
-          </TabsContent>
         </Tabs>
+      </CardHeader>
+      
+      <CardContent className="flex-1 p-8 pt-4">
+        <div className="min-h-[280px]">
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={selectedTab}
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -10 }}
+              className="space-y-4"
+            >
+              {isLoading ? (
+                Array.from({ length: 3 }).map((_, i) => (
+                  <Skeleton key={i} className="h-32 w-full rounded-[2rem]" />
+                ))
+              ) : getAnnouncementsForTab(selectedTab).length === 0 ? (
+                <div className="flex flex-col items-center justify-center py-20 text-muted-foreground/50">
+                   <Icon icon="ph:envelope-open-bold" className="text-5xl mb-4" />
+                   <p className="text-sm font-bold uppercase tracking-widest">Nothing to show</p>
+                </div>
+              ) : (
+                (selectedTab === "latest" ? paginatedLatestData : 
+                 selectedTab === "pinned" ? paginatedPinnedData : 
+                 paginatedArchivedData).map(renderAnnouncementItem)
+              )}
+            </motion.div>
+          </AnimatePresence>
+        </div>
 
-        <div className="mt-1 text-right">
-          <Link href="/announcements" className="text-xs text-blue-500 hover:underline">
-            View All Announcements
+        <div className="mt-8 flex flex-col space-y-6">
+          <div className="flex justify-center">
+            {selectedTab === "latest" && totalLatestPages > 1 && (
+              <CustomPagination currentPage={latestPage} totalPages={totalLatestPages} onPageChange={setLatestPage} />
+            )}
+            {selectedTab === "pinned" && totalPinnedPages > 1 && (
+              <CustomPagination currentPage={pinnedPage} totalPages={totalPinnedPages} onPageChange={setPinnedPage} />
+            )}
+            {selectedTab === "archived" && totalArchivedPages > 1 && (
+              <CustomPagination currentPage={archivedPage} totalPages={totalArchivedPages} onPageChange={setArchivedPage} />
+            )}
+          </div>
+
+          <Link href="/announcements" className="block">
+            <Button variant="secondary" className="w-full rounded-2xl h-12 text-xs font-black uppercase tracking-[0.2em] bg-muted/50 hover:bg-primary hover:text-primary-foreground transition-all">
+              Enter Bulletin Board
+            </Button>
           </Link>
         </div>
       </CardContent>

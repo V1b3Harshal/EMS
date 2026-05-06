@@ -6,10 +6,11 @@ import parse from "html-react-parser"
 import DOMPurify from "dompurify"
 import { ExtendedAnnouncement } from "@/types/ExtendedAnnouncement"
 import { Badge } from "@/components/ui/badge"
+import { Icon } from "@iconify/react"
+import { motion, AnimatePresence } from "framer-motion"
+import { cn } from "@/lib/utils"
 
-// Helper function to format date/time
 function formatDate(date: string | Date) {
-  // Adjust locale/options as needed
   return new Date(date).toLocaleString("en-US", {
     dateStyle: "medium",
     timeStyle: "short",
@@ -30,103 +31,104 @@ export function AnnouncementsGrid({
   loading,
 }: AnnouncementsGridProps) {
   return (
-    <div className="columns-1 sm:columns-2 lg:columns-3 gap-3 mt-3">
-      {announcements.map((announcement) => {
-        // Create a safe text snippet by stripping HTML tags
-        const snippetLength = 120
-        const plainText = announcement.text.replace(/<[^>]*>/g, "")
-        const snippet =
-          plainText.slice(0, snippetLength) +
-          (plainText.length >= snippetLength ? "..." : "")
-        const safeSnippet = DOMPurify.sanitize(snippet)
+    <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+      <AnimatePresence mode="popLayout">
+        {announcements.map((announcement, index) => {
+          const plainText = announcement.text.replace(/<[^>]*>/g, "")
+          const snippet = plainText.slice(0, 150) + (plainText.length >= 150 ? "..." : "")
+          const safeSnippet = typeof window !== "undefined" ? DOMPurify.sanitize(snippet) : snippet
 
-        // Format the announcement date/time
-        const formattedDate = formatDate(announcement.dateCreated)
-
-        return (
-          <div
-            key={announcement.id}
-            className="mb-3 break-inside-avoid-column transition-shadow hover:shadow-lg"
-          >
-            <Card className="bg-white text-gray-800 border border-gray-200 rounded-md">
-              {/* Show image if announcement.imageUrl is available */}
-              {announcement.imageUrl && (
-                <div className="relative w-full h-40 sm:h-44 md:h-48 overflow-hidden rounded-t-md">
-                  <Image
-                    src={announcement.imageUrl}
-                    alt={announcement.title}
-                    fill
-                    sizes="(max-width: 768px) 100vw,
-                           (max-width: 1024px) 50vw,
-                           33vw"
-                    className="object-cover"
-                  />
+          return (
+            <motion.div
+              key={announcement.id}
+              layout
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95 }}
+              transition={{ duration: 0.4, delay: index * 0.05 }}
+              className="h-full"
+            >
+              <Card className="group h-full flex flex-col bg-card border-border hover:border-primary/20 hover:shadow-2xl hover:shadow-primary/5 transition-all duration-500 rounded-[2.5rem] overflow-hidden">
+                {/* Image Section */}
+                <div className="relative aspect-video w-full overflow-hidden">
+                  {announcement.imageUrl ? (
+                    <Image
+                      src={announcement.imageUrl}
+                      alt={announcement.title}
+                      fill
+                      className="object-cover group-hover:scale-105 transition-transform duration-700"
+                    />
+                  ) : (
+                    <div className="w-full h-full bg-muted/30 flex items-center justify-center">
+                      <Icon icon="ph:megaphone-simple-bold" className="text-4xl text-muted-foreground/20" />
+                    </div>
+                  )}
+                  {announcement.pinned && (
+                    <div className="absolute top-4 left-4">
+                      <Badge className="bg-primary text-primary-foreground border-none font-black text-[0.6rem] uppercase tracking-widest px-3 py-1 rounded-full shadow-lg">
+                        <Icon icon="ph:push-pin-fill" className="mr-1" />
+                        Pinned
+                      </Badge>
+                    </div>
+                  )}
                 </div>
-              )}
 
-              <CardContent className="p-3">
-                <div className="flex items-start justify-between mb-2">
-                  {/* Title */}
-                  <h2 className="text-sm font-semibold">
+                <CardContent className="p-8 flex-1 flex flex-col">
+                  <div className="flex items-center gap-2 mb-3 text-[0.65rem] font-black uppercase tracking-widest text-muted-foreground">
+                    <Icon icon="ph:calendar-blank-bold" className="text-primary" />
+                    <span>{formatDate(announcement.dateCreated)}</span>
+                  </div>
+                  
+                  <h2 className="text-xl font-black tracking-tight mb-4 group-hover:text-primary transition-colors line-clamp-2 leading-[1.1]">
                     {announcement.title}
                   </h2>
 
-                  {/* Pinned badge */}
-                  {announcement.pinned && (
-                    <Badge className="bg-yellow-300 text-black text-[10px] font-semibold">
-                      Pinned
-                    </Badge>
-                  )}
-                </div>
+                  <div className="text-sm text-muted-foreground font-medium leading-relaxed mb-6 line-clamp-3">
+                    {parse(safeSnippet)}
+                  </div>
 
-                {/* Announcement date/time */}
-                <div className="text-xs text-gray-500 mb-1">
-                  {formattedDate}
-                </div>
-
-                {/* Snippet */}
-                <div className="text-xs text-gray-600">
-                  {parse(safeSnippet)}
-                </div>
-              </CardContent>
-
-              <CardFooter className="flex items-center justify-between bg-gray-50 rounded-b-md px-3 py-2">
-                <Link
-                  href={`/announcements/${announcement.id}`}
-                  className="text-blue-600 hover:text-blue-500 text-xs transition-colors"
-                >
-                  Read more →
-                </Link>
-
-                <div className="flex items-center gap-2">
-                  {onPinToggle && (
-                    <Button
-                      className={`h-6 px-2 text-xs ${
-                        announcement.pinned
-                          ? "bg-red-600 hover:bg-red-700"
-                          : "bg-green-600 hover:bg-green-700"
-                      } border-none`}
-                      onClick={() => onPinToggle(announcement)}
-                      disabled={loading}
+                  <div className="mt-auto flex items-center justify-between pt-6 border-t border-border/50">
+                    <Link
+                      href={`/announcements/${announcement.id}`}
+                      className="inline-flex items-center text-[0.65rem] font-black uppercase tracking-[0.1em] text-primary hover:gap-3 transition-all duration-300"
                     >
-                      {announcement.pinned ? "Unpin" : "Pin"}
-                    </Button>
-                  )}
-                  {onDelete && (
-                    <Button
-                      className="h-6 px-2 text-xs bg-red-600 hover:bg-red-700 border-none"
-                      onClick={() => onDelete(announcement.id)}
-                      disabled={loading}
-                    >
-                      Delete
-                    </Button>
-                  )}
-                </div>
-              </CardFooter>
-            </Card>
-          </div>
-        )
-      })}
+                      Read full story
+                      <Icon icon="ph:arrow-right-bold" className="ml-2" />
+                    </Link>
+
+                    <div className="flex items-center gap-2 opacity-0 group-hover:opacity-100 transition-all duration-300 translate-y-2 group-hover:translate-y-0">
+                      {onPinToggle && (
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className={cn("h-9 w-9 rounded-xl transition-colors", 
+                            announcement.pinned ? "text-primary hover:bg-primary/10" : "text-muted-foreground hover:bg-muted"
+                          )}
+                          onClick={() => onPinToggle(announcement)}
+                          disabled={loading}
+                        >
+                          <Icon icon={announcement.pinned ? "ph:push-pin-fill" : "ph:push-pin-bold"} className="text-xl" />
+                        </Button>
+                      )}
+                      {onDelete && (
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-9 w-9 rounded-xl text-destructive hover:bg-destructive/10"
+                          onClick={() => onDelete(announcement.id)}
+                          disabled={loading}
+                        >
+                          <Icon icon="ph:trash-bold" className="text-xl" />
+                        </Button>
+                      )}
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            </motion.div>
+          )
+        })}
+      </AnimatePresence>
     </div>
   )
 }

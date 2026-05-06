@@ -1,467 +1,249 @@
+// src/pages/manage/leave.tsx
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useState, useMemo } from "react"
+import Head from "next/head"
 import { useSession } from "next-auth/react"
 import { useRouter } from "next/router"
 import type { LeaveRequest } from "@prisma/client"
-import { motion } from "framer-motion"
-import { Plane, FilterIcon as Funnel, Search } from "lucide-react"
-import Head from "next/head"
+import { motion, AnimatePresence } from "framer-motion"
+import { Icon } from "@iconify/react"
+import Image from "next/image"
 
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card"
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-} from "@/components/ui/dialog"
+import { Input } from "@/components/ui/input"
+import { Badge } from "@/components/ui/badge"
+import { cn } from "@/lib/utils"
 
-// Pagination components
-import {
-  Pagination,
-  PaginationContent,
-  PaginationItem,
-  PaginationLink,
-  PaginationPrevious,
-  PaginationNext,
-} from "@/components/ui/pagination"
-
-import { ManageLeaveCard } from "@/components/ManageLeaveCards"
-
-// -------------------
-// Types
-// -------------------
 type UserData = {
   username: string
   firstName: string
-  middleName?: string | null
   lastName: string
-  email: string
-  phoneNumber: string
   department?: string | null
   position?: string | null
   profileImageUrl?: string | null
-  avatarImageUrl?: string | null
-  nationality?: string | null
-  gender?: string | null
-  maritalStatus?: string | null
-  dob?: Date | null
-  // ... any additional fields
 }
 
 type LeaveRequestWithUser = LeaveRequest & {
   user: UserData
 }
 
-// -------------------
-// Helper Function
-// -------------------
-const getProfileImageUrl = (url?: string | null) => {
-  if (url && url.includes("cloudinary")) {
-    const parts = url.split("/upload/")
-    if (parts.length === 2) {
-      // Insert transformation parameters after "/upload/"
-      const transformation = "w_128,h_128,c_fill,r_max"
-      return `${parts[0]}/upload/${transformation}/${parts[1]}`
-    }
-    return url
-  }
-  return url || "/default-avatar.png"
-}
-
-// -------------------
-// Main Page Component
-// -------------------
 export default function LeaveManagementPage() {
   const { data: session, status } = useSession()
   const router = useRouter()
-
-  // Data States
   const [leaveRequests, setLeaveRequests] = useState<LeaveRequestWithUser[]>([])
   const [filter, setFilter] = useState("Pending")
+  const [searchQuery, setSearchQuery] = useState("")
+  const [loading, setLoading] = useState(true)
 
-  // Pagination
-  const [currentPage, setCurrentPage] = useState<number>(1)
-  const [pageSize] = useState<number>(5)
-
-  // Search State
-  const [searchQuery, setSearchQuery] = useState<string>("")
-
-  // Dialog States for Status Update and User Info
-  const [dialogOpen, setDialogOpen] = useState<boolean>(false)
-  const [dialogMessage, setDialogMessage] = useState<React.ReactNode>(null)
-  const [userInfoOpen, setUserInfoOpen] = useState<boolean>(false)
-  const [selectedUserData, setSelectedUserData] = useState<UserData | null>(null)
-
-  // Protect route for HR role
   useEffect(() => {
     if (status === "loading") return
-    if (!session || session.user?.role !== "HR") {
-      router.push("/leave")
-    }
+    if (!session || session.user?.role !== "HR") router.push("/leave")
   }, [session, status, router])
 
-  // Fetch leave requests
-  useEffect(() => {
-    const fetchAllLeaveRequests = async () => {
-      try {
-        const response = await fetch(`/api/leaveRequests`)
-        if (!response.ok) {
-          throw new Error("Failed to fetch leave requests")
-        }
-        const data: LeaveRequestWithUser[] = await response.json()
-
-        if (session?.user?.username) {
-          // Exclude the current user's own requests
-          const filteredData = data.filter(
-            (request) => request.userUsername !== session.user.username
-          )
-
-          // Sort by status priority, then by startDate
-          const sortedData = filteredData.sort((a, b) => {
-            const statusPriority: Record<string, number> = { Pending: 1, Accepted: 2, Declined: 3 }
-            const priorityA = statusPriority[a.requestStatus] || 99
-            const priorityB = statusPriority[b.requestStatus] || 99
-
-            if (priorityA !== priorityB) return priorityA - priorityB
-
-            const dateA = new Date(a.startDate)
-            const dateB = new Date(b.startDate)
-            return dateA.getTime() - dateB.getTime()
-          })
-
-          setLeaveRequests(sortedData)
-        } else {
-          setLeaveRequests(data)
-        }
-      } catch (error) {
-        console.error("Error fetching leave requests:", error)
-      }
+  const fetchLeaves = async () => {
+    try {
+      const res = await fetch(`/api/leaveRequests`)
+      const data: LeaveRequestWithUser[] = await res.json()
+      // Filter out self
+      setLeaveRequests(data.filter(r => r.userUsername !== session?.user?.username))
+    } catch (error) {
+      console.error(error)
+    } finally {
+      setLoading(false)
     }
+  }
 
-    fetchAllLeaveRequests()
-  }, [session])
+  useEffect(() => { fetchLeaves() }, [session])
 
-  // Update leave request status
   const handleStatusUpdate = async (id: string, newStatus: string) => {
     try {
-      const response = await fetch(`/api/leaveRequests/updateleavestatus?id=${id}`, {
+      const res = await fetch(`/api/leaveRequests/updateleavestatus?id=${id}`, {
         method: "PATCH",
-        headers: {
-          "Content-Type": "application/json",
-        },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ requestStatus: newStatus }),
       })
-      if (!response.ok) {
-        throw new Error("Failed to update leave request status")
-      }
-
-      // Update local state
-      const updatedLeaveRequests = leaveRequests.map((request) => {
-        if (request.id === id) {
-          return { ...request, requestStatus: newStatus }
-        }
-        return request
-      })
-
-      setLeaveRequests(updatedLeaveRequests)
-      setDialogMessage(
-        <div className="flex flex-col gap-3">
-          <p>Leave request has been {newStatus.toLowerCase()} successfully.</p>
-          <Button onClick={() => setDialogOpen(false)}>OK</Button>
-        </div>
-      )
-      setDialogOpen(true)
+      if (res.ok) fetchLeaves();
     } catch (error) {
-      console.error("Error updating leave request status:", error)
-      alert("Failed to update leave request status. Please try again.")
+      console.error(error)
     }
   }
 
-  // Filter logic
-  const statusFilteredRequests =
-    filter === "all"
-      ? leaveRequests
-      : leaveRequests.filter((request) => request.requestStatus === filter)
+  const filteredData = useMemo(() => {
+    return leaveRequests.filter(r => {
+      const okStatus = filter === "all" || r.requestStatus === filter;
+      const okSearch = r.user.firstName.toLowerCase().includes(searchQuery.toLowerCase()) || 
+                       r.user.lastName.toLowerCase().includes(searchQuery.toLowerCase()) ||
+                       r.reason.toLowerCase().includes(searchQuery.toLowerCase());
+      return okStatus && okSearch;
+    });
+  }, [leaveRequests, filter, searchQuery]);
 
-  // Search logic (by username, firstName, or lastName)
-  const searchFilteredRequests = statusFilteredRequests.filter((req) => {
-    const lowerQuery = searchQuery.toLowerCase().trim()
-    if (!lowerQuery) return true
-    const userNameMatches = req.user.username?.toLowerCase().includes(lowerQuery)
-    const firstNameMatches = req.user.firstName.toLowerCase().includes(lowerQuery)
-    const lastNameMatches = req.user.lastName.toLowerCase().includes(lowerQuery)
-    return userNameMatches || firstNameMatches || lastNameMatches
-  })
-
-  // Pagination logic
-  const totalPages = Math.ceil(searchFilteredRequests.length / pageSize)
-  const startIndex = (currentPage - 1) * pageSize
-  const endIndex = startIndex + pageSize
-  const paginatedRequests = searchFilteredRequests.slice(startIndex, endIndex)
-
-  // Reset pagination on filter or search change
-  useEffect(() => {
-    setCurrentPage(1)
-  }, [filter, searchQuery])
-
-  // Show user details in a dialog
-  const handleViewProfile = (request: LeaveRequestWithUser) => {
-    setSelectedUserData(request.user)
-    setUserInfoOpen(true)
-  }
-
-  // Framer Motion variants
-  const list = {
-    visible: {
-      opacity: 1,
-      transition: {
-        staggerChildren: 0.07,
-      },
-    },
-    hidden: {
-      opacity: 0,
-      transition: {
-        when: "afterChildren",
-      },
-    },
-  }
-
-  const item = {
-    visible: {
-      opacity: 1,
-      y: 0,
-      filter: "blur(0px)",
-      transition: { type: "tween" },
-    },
-    hidden: { opacity: 0, y: 10, filter: "blur(3px)" },
-  }
-
-  const pageNumbers = Array.from({ length: totalPages }, (_, i) => i + 1)
+  const stats = useMemo(() => ({
+    pending: leaveRequests.filter(r => r.requestStatus === "Pending").length,
+    approved: leaveRequests.filter(r => r.requestStatus === "Accepted").length,
+    declined: leaveRequests.filter(r => r.requestStatus === "Declined").length,
+  }), [leaveRequests]);
 
   return (
-    <div className="container mx-auto p-4">
+    <div className="space-y-10 animate-in fade-in duration-700">
       <Head>
-        <title>EMS Manage Leave</title>
+        <title>EMS | Leave Command Center</title>
       </Head>
 
-      <Card className="w-full shadow-lg">
-        <CardHeader>
-          <CardTitle className="text-2xl">Manage Leave</CardTitle>
-          <CardDescription>
-            Review and manage employee leave requests.
-          </CardDescription>
-        </CardHeader>
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+        <div>
+          <h1 className="text-4xl font-black tracking-tighter">Leave Administration</h1>
+          <p className="text-muted-foreground font-medium uppercase tracking-[0.2em] text-[0.7rem] mt-1">Review and manage personnel time-off requests</p>
+        </div>
+        <div className="flex flex-wrap items-center gap-4">
+           <div className="flex items-center gap-6 px-8 py-4 rounded-[2rem] bg-card border border-border shadow-xl">
+              <div className="flex flex-col items-center">
+                 <span className="text-[0.6rem] font-black uppercase text-muted-foreground mb-1">Queue</span>
+                 <span className="text-2xl font-black text-amber-500 leading-none">{stats.pending}</span>
+              </div>
+              <div className="h-8 w-[1px] bg-border" />
+              <div className="flex flex-col items-center">
+                 <span className="text-[0.6rem] font-black uppercase text-muted-foreground mb-1">Cleared</span>
+                 <span className="text-2xl font-black text-emerald-500 leading-none">{stats.approved}</span>
+              </div>
+              <div className="h-8 w-[1px] bg-border" />
+              <div className="flex flex-col items-center">
+                 <span className="text-[0.6rem] font-black uppercase text-muted-foreground mb-1">Denied</span>
+                 <span className="text-2xl font-black text-destructive leading-none">{stats.declined}</span>
+              </div>
+           </div>
+        </div>
+      </div>
 
-        <CardContent>
-          {/* Filter, Title, and Search */}
-          <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
-            <h1 className="text-2xl font-semibold">Leave Requests</h1>
+      <div className="flex flex-col xl:flex-row items-center gap-6">
+         <div className="relative flex-1 w-full group">
+            <Icon icon="ph:magnifying-glass-bold" className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground group-focus-within:text-primary transition-colors text-xl" />
+            <Input 
+              placeholder="Search personnel or leave types..." 
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="h-14 pl-12 rounded-2xl bg-card border-border shadow-lg"
+            />
+         </div>
+         <div className="flex items-center gap-2 p-2 bg-card rounded-2xl border border-border shadow-lg">
+            {["Pending", "Accepted", "Declined", "all"].map((f) => (
+              <button
+                key={f}
+                onClick={() => setFilter(f)}
+                className={cn(
+                  "px-6 py-2 rounded-xl text-[0.6rem] font-black uppercase tracking-widest transition-all",
+                  filter === f ? "bg-primary text-white shadow-lg shadow-primary/20" : "hover:bg-muted/50 text-muted-foreground"
+                )}
+              >
+                {f === "all" ? "All Requests" : f}
+              </button>
+            ))}
+         </div>
+      </div>
 
-            <Select value={filter} onValueChange={setFilter}>
-              <SelectTrigger className="w-[180px]">
-                <SelectValue placeholder="Filter requests" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Requests</SelectItem>
-                <SelectItem value="Pending">Pending Requests</SelectItem>
-                <SelectItem value="Accepted">Accepted Requests</SelectItem>
-                <SelectItem value="Declined">Declined Requests</SelectItem>
-              </SelectContent>
-            </Select>
+      {loading ? (
+        <div className="flex justify-center py-20">
+           <Icon icon="ph:spinner-gap-bold" className="text-4xl text-primary animate-spin" />
+        </div>
+      ) : filteredData.length === 0 ? (
+        <div className="flex flex-col items-center justify-center py-32 text-muted-foreground/30 bg-card/10 rounded-[3rem] border border-dashed border-border">
+           <Icon icon="ph:files-bold" className="text-8xl mb-4" />
+           <p className="text-[0.8rem] font-black uppercase tracking-[0.4em]">No applications detected</p>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-8">
+           <AnimatePresence mode="popLayout">
+              {filteredData.map((leave, i) => (
+                <motion.div 
+                   key={leave.id}
+                   initial={{ opacity: 0, scale: 0.95 }}
+                   animate={{ opacity: 1, scale: 1 }}
+                   transition={{ delay: i * 0.05 }}
+                >
+                   <Card className="rounded-[3rem] border-border bg-card shadow-xl hover:shadow-2xl hover:border-primary/20 transition-all group overflow-hidden">
+                      <div className={cn(
+                        "h-2 w-full",
+                        leave.requestStatus === "Accepted" ? "bg-emerald-500" :
+                        leave.requestStatus === "Declined" ? "bg-destructive" : "bg-amber-500"
+                      )} />
+                      <CardHeader className="p-8 pb-4">
+                         <div className="flex items-center gap-4 mb-6">
+                            <div className="relative h-14 w-14 shrink-0 flex items-center justify-center bg-muted rounded-2xl ring-2 ring-border group-hover:ring-primary/20 transition-all overflow-hidden">
+                                {leave.user.profileImageUrl ? (
+                                   <Image src={leave.user.profileImageUrl} alt="User" fill className="object-cover" />
+                                ) : (
+                                   <Icon icon="ph:user-bold" className="text-2xl text-primary/40" />
+                                )}
+                            </div>
+                            <div>
+                               <p className="font-black text-lg tracking-tighter leading-none mb-1">{leave.user.firstName} {leave.user.lastName}</p>
+                               <p className="text-[0.65rem] font-black text-muted-foreground uppercase tracking-widest">{leave.user.department || "Staff"}</p>
+                            </div>
+                         </div>
+                         <div className="flex items-center justify-between">
+                            <Badge variant="outline" className="rounded-xl font-black text-[0.6rem] uppercase tracking-widest border-border bg-muted/20 px-3">
+                                Absence
+                            </Badge>
+                            <span className="text-[0.65rem] font-black uppercase text-primary tracking-widest">
+                               {Math.floor((new Date(leave.endDate).getTime() - new Date(leave.startDate).getTime()) / (1000*60*60*24)) + 1} Days
+                            </span>
+                         </div>
+                      </CardHeader>
+                      <CardContent className="p-8 pt-0 space-y-6">
+                         <div className="p-6 rounded-[2rem] bg-muted/10 border border-border/50">
+                            <p className="text-[0.6rem] font-black uppercase tracking-widest text-muted-foreground mb-2">Statement of Reason</p>
+                            <p className="text-sm font-bold leading-relaxed line-clamp-3 italic">"{leave.reason}"</p>
+                         </div>
+                         
+                         <div className="flex items-center gap-4 px-4 py-2 bg-card rounded-2xl border border-border shadow-sm">
+                            <div className="flex-1 text-center">
+                               <p className="text-[0.5rem] font-black text-muted-foreground uppercase mb-1">Commences</p>
+                               <p className="text-[0.8rem] font-black">{new Date(leave.startDate).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</p>
+                            </div>
+                            <div className="h-6 w-[1px] bg-border" />
+                            <div className="flex-1 text-center">
+                               <p className="text-[0.5rem] font-black text-muted-foreground uppercase mb-1">Concludes</p>
+                               <p className="text-[0.8rem] font-black">{new Date(leave.endDate).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</p>
+                            </div>
+                         </div>
 
-            {/* Search Bar */}
-            <div className="flex items-center gap-2 ml-auto">
-              <Search className="w-5 h-5 text-gray-500" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search employee"
-                className="w-[180px] border border-gray-300 rounded-md px-3 py-1 text-sm focus:outline-none"
-              />
-            </div>
-          </div>
-
-          {/* Content States */}
-          {leaveRequests.length === 0 ? (
-            <div className="flex grow flex-col items-center justify-center gap-2 text-center text-gray-500">
-              <Plane className="w-16 h-16" />
-              <h1 className="text-2xl font-semibold">No leave requests</h1>
-            </div>
-          ) : paginatedRequests.length === 0 ? (
-            <div className="flex grow flex-col items-center justify-center gap-2 text-center text-gray-500">
-              <Funnel className="w-16 h-16" />
-              <h1 className="text-2xl font-semibold">No matching requests</h1>
-              <p className="text-gray-400">
-                Try selecting a different filter or changing your search query.
-              </p>
-            </div>
-          ) : (
-            <motion.div
-              className="flex flex-col gap-4"
-              initial="hidden"
-              animate="visible"
-              variants={list}
-            >
-              {paginatedRequests.map((request) => (
-                <motion.div key={request.id} variants={item}>
-                  <ManageLeaveCard
-                    leaveData={{
-                      ...request,
-                      userFirstName: request.user.firstName,
-                      userLastName: request.user.lastName,
-                      department: request.user.department ?? "",
-                      position: request.user.position ?? "",
-                      userUsername: request.user.username,
-                    }}
-                    onViewProfile={() => handleViewProfile(request)}
-                    onAccept={(id) => handleStatusUpdate(id, "Accepted")}
-                    onDecline={(id) => handleStatusUpdate(id, "Declined")}
-                  />
+                         <div className="flex items-center gap-3">
+                            {leave.requestStatus === "Pending" ? (
+                               <>
+                                 <Button 
+                                   onClick={() => handleStatusUpdate(leave.id, "Accepted")}
+                                   className="flex-1 h-12 rounded-2xl font-black text-[0.6rem] uppercase tracking-widest bg-emerald-500 hover:bg-emerald-600 border-none shadow-lg shadow-emerald-500/20"
+                                 >
+                                   Grant Leave
+                                 </Button>
+                                 <Button 
+                                   onClick={() => handleStatusUpdate(leave.id, "Declined")}
+                                   variant="destructive"
+                                   className="flex-1 h-12 rounded-2xl font-black text-[0.6rem] uppercase tracking-widest shadow-lg shadow-destructive/20"
+                                 >
+                                   Deny Request
+                                 </Button>
+                               </>
+                            ) : (
+                               <div className="w-full text-center py-2 px-4 rounded-2xl bg-muted/20 border border-border">
+                                  <span className={cn(
+                                    "text-[0.65rem] font-black uppercase tracking-[0.2em]",
+                                    leave.requestStatus === "Accepted" ? "text-emerald-500" : "text-destructive"
+                                  )}>
+                                    Request {leave.requestStatus}
+                                  </span>
+                               </div>
+                            )}
+                         </div>
+                      </CardContent>
+                   </Card>
                 </motion.div>
               ))}
-            </motion.div>
-          )}
-
-          {/* Pagination */}
-          {searchFilteredRequests.length > 0 && (
-            <div className="mt-4 flex justify-center">
-              <Pagination>
-                <PaginationContent>
-                  <PaginationItem>
-                    <PaginationPrevious
-                      onClick={() => {
-                        if (currentPage > 1) {
-                          setCurrentPage(currentPage - 1)
-                        }
-                      }}
-                    />
-                  </PaginationItem>
-
-                  {pageNumbers.map((page) => (
-                    <PaginationItem key={page}>
-                      <PaginationLink
-                        isActive={page === currentPage}
-                        onClick={() => setCurrentPage(page)}
-                      >
-                        {page}
-                      </PaginationLink>
-                    </PaginationItem>
-                  ))}
-
-                  <PaginationItem>
-                    <PaginationNext
-                      onClick={() => {
-                        if (currentPage < totalPages) {
-                          setCurrentPage(currentPage + 1)
-                        }
-                      }}
-                    />
-                  </PaginationItem>
-                </PaginationContent>
-              </Pagination>
-            </div>
-          )}
-        </CardContent>
-      </Card>
-
-      {/* Status Update Dialog */}
-      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Leave Request Updated</DialogTitle>
-            <DialogDescription>
-              {dialogMessage}
-            </DialogDescription>
-          </DialogHeader>
-        </DialogContent>
-      </Dialog>
-
-      {/* User Details Dialog */}
-      <Dialog open={userInfoOpen} onOpenChange={setUserInfoOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Employee Information</DialogTitle>
-            <DialogDescription>
-              Detailed profile information for the employee.
-            </DialogDescription>
-          </DialogHeader>
-
-          {selectedUserData && (
-            <div className="grid gap-3 mt-2">
-              {/* Profile Image */}
-              <div className="flex justify-center">
-                <img
-                  src={getProfileImageUrl(selectedUserData.profileImageUrl)}
-                  alt={`${selectedUserData.firstName} ${selectedUserData.lastName} Profile`}
-                  className="h-32 w-32 rounded-full object-cover ring-2 ring-gray-300"
-                />
-              </div>
-
-              <p>
-                <strong>Name:</strong> {selectedUserData.firstName}{" "}
-                {selectedUserData.middleName ?? ""} {selectedUserData.lastName}
-              </p>
-              <p>
-                <strong>Username:</strong> {selectedUserData.username}
-              </p>
-              <p>
-                <strong>Email:</strong> {selectedUserData.email}
-              </p>
-              <p>
-                <strong>Phone:</strong> {selectedUserData.phoneNumber}
-              </p>
-              {selectedUserData.nationality && (
-                <p>
-                  <strong>Nationality:</strong> {selectedUserData.nationality}
-                </p>
-              )}
-              {selectedUserData.gender && (
-                <p>
-                  <strong>Gender:</strong> {selectedUserData.gender}
-                </p>
-              )}
-              {selectedUserData.maritalStatus && (
-                <p>
-                  <strong>Marital Status:</strong> {selectedUserData.maritalStatus}
-                </p>
-              )}
-              {selectedUserData.department && (
-                <p>
-                  <strong>Department:</strong> {selectedUserData.department}
-                </p>
-              )}
-              {selectedUserData.position && (
-                <p>
-                  <strong>Position:</strong> {selectedUserData.position}
-                </p>
-              )}
-
-              <div className="flex justify-end">
-                <Button variant="outline" onClick={() => setUserInfoOpen(false)}>
-                  Close
-                </Button>
-              </div>
-            </div>
-          )}
-        </DialogContent>
-      </Dialog>
+           </AnimatePresence>
+        </div>
+      )}
     </div>
-  )
+  );
 }

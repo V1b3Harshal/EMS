@@ -1,7 +1,9 @@
 // src/components/NotificationCard.tsx
 "use client"
 
-import { Bell } from "lucide-react"
+import { Icon } from "@iconify/react"
+import { motion } from "framer-motion"
+import { cn } from "@/lib/utils"
 
 interface NotificationListCardProps {
   title: string
@@ -19,54 +21,58 @@ export function NotificationListCard({
   onClose,
 }: NotificationListCardProps) {
   return (
-    <div
+    <motion.div
       onClick={onClick}
-      className="
-        cursor-pointer w-full max-w-full
-        bg-white/80 backdrop-blur-md shadow-lg rounded-2xl
-        overflow-hidden border border-gray-200 mb-2
-        hover:shadow-xl transition-shadow
-      "
+      whileHover={{ scale: 1.01 }}
+      whileTap={{ scale: 0.99 }}
+      className={cn(
+        "cursor-pointer group relative overflow-hidden p-5 rounded-[2rem] border transition-all duration-300",
+        isNew 
+          ? "bg-primary/5 border-primary/20 shadow-xl shadow-primary/5" 
+          : "bg-card border-border hover:border-primary/20 hover:bg-primary/5"
+      )}
     >
-      <div className="px-4 py-3 flex items-center space-x-3 relative">
-        {/* Icon */}
-        <div className="flex-shrink-0">
-          <div className="w-8 h-8 bg-gradient-to-br from-blue-500 to-blue-600 rounded-xl flex items-center justify-center">
-            <Bell className="h-5 w-5 text-white" aria-hidden="true" />
+      <div className="flex items-start gap-4">
+        {/* Animated Badge */}
+        {isNew && (
+          <div className="absolute top-5 right-5 flex h-2 w-2">
+            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-75"></span>
+            <span className="relative inline-flex rounded-full h-2 w-2 bg-primary"></span>
+          </div>
+        )}
+
+        <div className={cn(
+          "flex-shrink-0 h-12 w-12 rounded-2xl flex items-center justify-center transition-all duration-300 group-hover:shadow-lg group-hover:shadow-primary/10",
+          isNew ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground group-hover:bg-primary/10 group-hover:text-primary"
+        )}>
+          <Icon icon={isNew ? "ph:bell-ringing-fill" : "ph:bell-bold"} className="text-2xl" />
+        </div>
+
+        <div className="flex-1 min-w-0 space-y-1.5">
+          <p className={cn(
+            "text-[0.9rem] tracking-tight leading-snug transition-colors line-clamp-2",
+            isNew ? "font-black text-foreground" : "font-bold text-muted-foreground group-hover:text-foreground"
+          )}>
+            {title}
+          </p>
+          <div className="flex items-center gap-2 text-[0.6rem] font-black uppercase tracking-[0.2em] text-muted-foreground/50">
+             <Icon icon="ph:clock-bold" className="text-xs" />
+             <span>{new Date(time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} • {new Date(time).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</span>
           </div>
         </div>
 
-        {/* Text content */}
-        <div className="flex-1 min-w-0">
-          <p className="text-xs font-semibold text-gray-900 mb-0.5">
-            {title}
-          </p>
-          <p className="text-xs text-gray-600">
-            {new Date(time).toLocaleString()}
-          </p>
-        </div>
-
-        {/* "New" badge */}
-        {isNew && (
-          <span className="px-1.5 py-0.5 text-[10px] font-semibold text-primary bg-primary/10 rounded mr-2">
-            New
-          </span>
-        )}
-
-        {/* Close button */}
         {onClose && (
           <button
             onClick={(e) => {
-              e.stopPropagation() // don't trigger onClick
+              e.stopPropagation()
               onClose()
             }}
-            className="text-xs font-medium text-blue-500 hover:text-blue-600 transition-colors"
-            aria-label="Close notification"
+            className="p-2 rounded-xl bg-muted/30 hover:bg-destructive/10 text-muted-foreground hover:text-destructive opacity-0 group-hover:opacity-100 transition-all"
           >
-            Close
+            <Icon icon="ph:x-bold" className="text-base" />
           </button>
         )}
       </div>
-    </div>
+    </motion.div>
   )
 }

@@ -1,108 +1,107 @@
-import React from 'react'
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+// src/components/add-New-Employee/JobDetailsForm.tsx
+"use client";
 
-interface JobDetailsFormProps {
-  formData: any
-  setFormData: React.Dispatch<React.SetStateAction<any>>
-}
+import React from "react";
+import { useFormContext, Controller } from "react-hook-form";
+import { OnboardingData } from "@/utils/onboarding-schema";
 
-export default function JobDetailsForm({ formData, setFormData }: JobDetailsFormProps) {
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    setFormData({ ...formData, [e.target.name]: e.target.value })
-  }
+import { FusionInput } from "@/components/forms/fusion/FusionInput";
+import { FusionSelect } from "@/components/forms/fusion/FusionSelect";
+import { FusionSectionHeader } from "@/components/forms/fusion/FusionSectionHeader";
 
-  const handleSelectChange = (name: string) => (value: string) => {
-    setFormData({ ...formData, [name]: value })
-  }
+export default function JobDetailsForm() {
+  const { register, control, formState: { errors } } = useFormContext<OnboardingData>();
 
   return (
-    <div className="space-y-4">
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        {/* Department Dropdown */}
-        <div>
-          <Label htmlFor="department">Department</Label>
-          <Select onValueChange={handleSelectChange('department')} value={formData.department}>
-            <SelectTrigger>
-              <SelectValue placeholder="Select department" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="Admin">Admin</SelectItem>
-              <SelectItem value="HR">HR</SelectItem>
-              <SelectItem value="Software">Software</SelectItem>
-              <SelectItem value="Hardware">Hardware</SelectItem>
-              <SelectItem value="Production">Production</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
+    <div className="space-y-10">
+      <FusionSectionHeader
+        icon="ph:briefcase-bold"
+        title="Assignment Matrix"
+        description="Operational role & structural positioning"
+      />
 
-        {/* Position Dropdown */}
-        <div>
-          <Label htmlFor="position">Position</Label>
-          <Select onValueChange={handleSelectChange('position')} value={formData.position}>
-            <SelectTrigger>
-              <SelectValue placeholder="Select position" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="Software_Development_Engineer">Software Development Engineer</SelectItem>
-              <SelectItem value="Embedded_Software_Development_Engineer">Embedded Software Development Engineer</SelectItem>
-              <SelectItem value="Hardware_Engineer">Hardware Engineer</SelectItem>
-              <SelectItem value="Chief_Technology_Officer">Chief Technology Officer</SelectItem>
-              <SelectItem value="Chief_Executive_Officer">Chief Executive Officer</SelectItem>
-              <SelectItem value="Project_Manager">Project Manager</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-x-10 gap-y-8">
+        <Controller name="department" control={control} render={({ field }) => (
+          <FusionSelect
+            label="Functional Department"
+            required
+            value={field.value ?? ""}
+            onValueChange={field.onChange}
+            options={["Admin", "HR", "Software", "Hardware", "Production"]}
+            error={errors.department?.message}
+          />
+        )} />
 
-        <div>
-          <Label htmlFor="role">Role</Label>
-          <Select onValueChange={handleSelectChange('role')} value={formData.role}>
-            <SelectTrigger>
-              <SelectValue placeholder="Select role" />
-            </SelectTrigger>
-            <SelectContent>
-            <SelectItem value="ADMIN">ADMIN</SelectItem>
-              <SelectItem value="HR">HR</SelectItem>
-              <SelectItem value="EMPLOYEE">Employee</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
+        <Controller name="position" control={control} render={({ field }) => (
+          <FusionSelect
+            label="Strategic Position"
+            required
+            value={field.value ?? ""}
+            onValueChange={field.onChange}
+            options={[
+              "Software_Development_Engineer", "Embedded_Software_Development_Engineer", 
+              "Hardware_Engineer", "Chief_Technology_Officer", 
+              "Chief_Executive_Officer", "Project_Manager"
+            ]}
+            error={errors.position?.message}
+          />
+        )} />
 
-        <div>
-          <Label htmlFor="workLocation">Work Location</Label>
-          <Select onValueChange={handleSelectChange('workLocation')} value={formData.workLocation}>
-            <SelectTrigger>
-              <SelectValue placeholder="Select work location" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="NaviMumbai">Navi Mumbai</SelectItem>
-              <SelectItem value="Delhi">Delhi</SelectItem>
-              <SelectItem value="Kochi">Kochi</SelectItem>
-              <SelectItem value="Remote">Remote</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
+        <Controller name="role" control={control} render={({ field }) => (
+          <FusionSelect
+            label="System Privilege Role"
+            required
+            value={field.value ?? ""}
+            onValueChange={field.onChange}
+            options={[
+              { label: "ADMIN (Full Control)", value: "ADMIN" },
+              { label: "HR (Personnel Access)", value: "HR" },
+              { label: "EMPLOYEE (Standard Access)", value: "EMPLOYEE" }
+            ]}
+            error={errors.role?.message}
+          />
+        )} />
 
-        <div>
-          <Label htmlFor="employmentType">Employment Type</Label>
-          <Select onValueChange={handleSelectChange('employmentType')} value={formData.employmentType}>
-            <SelectTrigger>
-              <SelectValue placeholder="Select employment type" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="FULL_TIME">Full Time</SelectItem>
-              <SelectItem value="PART_TIME">Part Time</SelectItem>
-              <SelectItem value="CONTRACT">Contract</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
+        <Controller name="workLocation" control={control} render={({ field }) => (
+          <FusionSelect
+            label="Physical Work Location"
+            required
+            value={field.value ?? ""}
+            onValueChange={field.onChange}
+            options={[
+              { label: "Navi Mumbai HQ", value: "NaviMumbai" },
+              { label: "Delhi Regional", value: "Delhi" },
+              { label: "Kochi Branch", value: "Kochi" },
+              { label: "Remote Operations", value: "Remote" }
+            ]}
+            error={errors.workLocation?.message}
+          />
+        )} />
 
-        <div>
-          <Label htmlFor="joiningDate">Joining Date</Label>
-          <Input id="joiningDate" name="joiningDate" type="date" value={formData.joiningDate} onChange={handleChange} required />
-        </div>
+        <Controller name="employmentType" control={control} render={({ field }) => (
+          <FusionSelect
+            label="Contractual Engagement"
+            required
+            value={field.value ?? ""}
+            onValueChange={field.onChange}
+            options={[
+              { label: "Full Time Permanent", value: "FULL_TIME" },
+              { label: "Part Time Engagement", value: "PART_TIME" },
+              { label: "Project Contract", value: "CONTRACT" },
+              { label: "Apprentice / Intern", value: "INTERN" }
+            ]}
+            error={errors.employmentType?.message}
+          />
+        )} />
+
+        <FusionInput
+          label="Activation Date (Joining)"
+          required
+          type="date"
+          {...register("joiningDate")}
+          error={errors.joiningDate?.message}
+        />
       </div>
     </div>
-  )
+  );
 }

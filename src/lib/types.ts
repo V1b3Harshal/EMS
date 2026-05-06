@@ -82,7 +82,7 @@ export interface UserFormData {
   certifications: CertificationData[];
 
   // Files
-  employeeDocuments: File[];
+  mediaArtifacts: File[];
 }
 
 // Validation error shape

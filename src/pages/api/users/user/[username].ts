@@ -2,8 +2,7 @@
 
 import { NextApiRequest, NextApiResponse } from "next";
 import { prisma } from "@/lib/prisma";
-import { getServerSession } from "next-auth/next";
-import { authOptions } from "../../auth/[...nextauth]";
+import { getProxyUser } from "@/lib/auth";
 
 const ALLOWED_ROLES = ["HR", "ADMIN"];
 
@@ -16,12 +15,11 @@ export default async function handler(
   }
 
   try {
-    // Validate session & role
-    const session = await getServerSession(req, res, authOptions);
+    // Validate session & role via Proxy
+    const sessionUser = await getProxyUser(req);
     if (
-      !session ||
-      !session.user ||
-      !ALLOWED_ROLES.includes(session.user.role as string)
+      !sessionUser ||
+      !ALLOWED_ROLES.includes(sessionUser.role as string)
     ) {
       return res.status(401).json({ message: "Unauthorized" });
     }
@@ -39,13 +37,13 @@ export default async function handler(
         emergencyContacts: true,
         experiences: true,
         certifications: true,
-        employeeDocuments: {
+        mediaArtifacts: {
           select: {
             id: true,
             filename: true,
             fileType: true,
             size: true,
-            dateUploaded: true,
+            dateCreated: true,
             category: true,
           },
         },

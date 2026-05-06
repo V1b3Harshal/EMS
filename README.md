@@ -1,32 +1,30 @@
-# EMPLOYEE MANAGEMENT SYSTEM
+# HPrime EMS: Next-Gen Personnel Infrastructure
 
-This system helps you manage your employees effectively.
+HPrime EMS is a high-performance, enterprise-grade **Employee Management System** designed to bridge the gap between administrative complexity and seamless user experience. Built with a "Security-First" philosophy, it transforms traditional HR operations into a fluid, data-driven digital ecosystem.
 
-## Features
+## ✨ Core Capabilities
 
-### 1. Attendance Management (signin/signout with location-based tracking)
-![Attendance Management](assets/images/attendance.png)
+### 1. Unified Personnel Registry (User CRUD)
+A multi-step, intelligent onboarding wizard that handles everything from general biography to complex job hierarchies and qualifications.
+![Personnel Registry](public/assets/showcase/HPrime-EMS-Personnel-Registry-05-06-2026_10_18_AM.png)
 
-### 2. Creating and Viewing Announcements
-![Announcements](assets/images/announcements.png)
+### 2. Precision Attendance Matrix
+Geofenced check-in/out protocols with real-time geospatial validation. Features a high-fidelity "Shift History" module with interactive Mapbox snapshots.
+![Attendance Control](public/assets/showcase/EMS-Team-Attendance-Control-05-06-2026_09_41_AM.png)
 
-### 3. Tracking Leave Requests
-![Leave Requests](assets/images/leave-requests.png)
+### 3. Digital Dossier & Artifact Vault
+A secure, encrypted document management system. Employees can upload and manage their "Identity Artifacts" while HR can review and verify them through a centralized command center.
+![Digital Dossier](public/assets/showcase/EMS-Initialize-Protocol-05-06-2026_10_19_AM.png)
 
-### 4. Managing HR Documents
-![HR Documents](assets/images/hr-documents.png)
+### 4. Interactive Command Palette
+A global `Ctrl+K` search interface that allows administrators to traverse the entire user directory and system logs instantly.
+![Command Palette](public/assets/showcase/EMS-Initialize-Protocol-05-06-2026_10_18_AM.png)
 
-### 5. Ticket System for User Support
-![Support Tickets](assets/images/support-tickets.png)
-
-### 6. User Management (CRUD Operations)
-![User Management](assets/images/user-management.png)
-
-### 7. Role-based Authorizations
-![Role Authorization](assets/images/role-authorization.png)
-
-### 8. Home Page with Notifications of All Changes
-![Home Page](assets/images/homepage.png)
+## 🛠️ Technical Architecture
+*   **Next.js** & **Prisma** for high-integrity data persistence.
+*   **WebSockets** for live attendance tracking and notifications.
+*   **Mapbox API** for precision-geofenced attendance validation.
+*   **Tailwind CSS** & **Framer Motion** for a premium glassmorphic UI.
 
 ---
 

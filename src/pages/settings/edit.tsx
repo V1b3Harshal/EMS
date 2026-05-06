@@ -1,21 +1,21 @@
 // src/pages/settings/edit.tsx
+"use client";
 
 import Head from "next/head";
-import { useRouter } from "next/router";
-import { useState, FormEvent, useEffect, useRef } from "react";
+import { useRouter } from "next/navigation";
+import { useState, FormEvent, useEffect } from "react";
 import { prisma } from "@/lib/prisma";
 import { GetServerSidePropsContext } from "next";
 import { User } from "@prisma/client";
-import { getSession, useSession, signOut } from "next-auth/react";
-import {
-  FaEye,
-  FaEyeSlash,
-  FaLock,
-  FaCheckCircle,
-  FaArrowLeft,
-  FaExclamationTriangle,
-} from "react-icons/fa";
+import { getSession, signOut } from "next-auth/react";
+import { Icon } from "@iconify/react";
+import { motion, AnimatePresence } from "framer-motion";
 import axios from "axios";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { cn } from "@/lib/utils";
 
 type Props = {
   user: User | null;
@@ -23,46 +23,21 @@ type Props = {
 
 export default function PasswordUpdate({ user }: Props) {
   const router = useRouter();
-  const { data: session } = useSession();
-
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
-
   const [errors, setErrors] = useState<{ [key: string]: string }>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [updateSuccess, setUpdateSuccess] = useState(false);
-  const [isFirstTime, setIsFirstTime] = useState(false);
-
-  // Tutorial overlay visibility
-  const [showTutorial, setShowTutorial] = useState(true);
-  const hideTutorial = () => setShowTutorial(false);
-
-  useEffect(() => {
-    if (user?.isFirstTime) {
-      setIsFirstTime(true);
-    }
-  }, [user]);
 
   const validate = () => {
     const newErrors: { [key: string]: string } = {};
-
-    // Password validation
-    if (!password) {
-      newErrors.password = "Password is required";
-    } else if (password.length < 8) {
-      newErrors.password = "Password must be at least 8 characters long";
-    } else if (!/(?=.*[A-Z])(?=.*[a-z])(?=.*\d)(?=.*[@$!%*?&])/.test(password)) {
-      newErrors.password =
-        "Password must include uppercase, lowercase, number, and special character";
+    if (!password) newErrors.password = "Security key is mandatory.";
+    else if (password.length < 8) newErrors.password = "Protocol requires at least 8 characters.";
+    else if (!/(?=.*[A-Z])(?=.*[a-z])(?=.*\d)(?=.*[@$!%*?&])/.test(password)) {
+      newErrors.password = "Complexity mismatch: Requires Uppercase, Lowercase, Number & Special Character.";
     }
-
-    // Confirm password validation
-    if (password !== confirmPassword) {
-      newErrors.confirmPassword = "Passwords do not match";
-    }
-
+    if (password !== confirmPassword) newErrors.confirmPassword = "Security keys do not match.";
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
@@ -70,7 +45,6 @@ export default function PasswordUpdate({ user }: Props) {
   const handleUpdate = async (e: FormEvent) => {
     e.preventDefault();
     if (!validate()) return;
-
     setIsSubmitting(true);
     try {
       const response = await axios.post("/api/users/updateUserInfo", {
@@ -78,25 +52,20 @@ export default function PasswordUpdate({ user }: Props) {
         password,
         email: user?.email,
       });
-
       if (response.status === 200) {
         setUpdateSuccess(true);
-
-        // After showing success, sign out and redirect to login
         setTimeout(async () => {
           await signOut({ redirect: false });
           router.push("/auth/signin");
         }, 3000);
       }
     } catch (error) {
-      console.error("Password update error:", error);
-      setErrors({ api: "Failed to update password. Please try again later." });
+      setErrors({ api: "Operational failure during protocol update." });
     } finally {
       setIsSubmitting(false);
     }
   };
 
-  // Password strength indicator
   const getPasswordStrength = () => {
     let strength = 0;
     if (password.length >= 8) strength++;
@@ -107,204 +76,138 @@ export default function PasswordUpdate({ user }: Props) {
     return strength;
   };
 
-  // ------------------------------------------------------------------------------
-  // Minimal & Professional Tutorial Overlay (no arrow)
-  // ------------------------------------------------------------------------------
-  const TutorialOverlay = () => {
-    if (!showTutorial) return null;
-
-    return (
-      <div className="fixed inset-0 z-50 flex items-center justify-center pointer-events-none">
-        {/* Dark translucent background */}
-        <div className="absolute inset-0 bg-black bg-opacity-70" />
-
-        {/* Glassmorphic container for the tutorial message */}
-        <div className="relative bg-white/10 border border-gray-600 backdrop-blur-md text-white rounded-xl p-6 w-11/12 max-w-md mx-auto pointer-events-auto shadow-xl">
-          <div className="flex items-start space-x-3">
-            <FaExclamationTriangle className="text-yellow-400 text-2xl mt-0.5" />
-            <div>
-              <h2 className="text-lg font-semibold mb-1">
-                Hello {user?.firstName}!
-              </h2>
-              <p className="text-sm text-gray-200">
-                This is your first time logging in. 
-                <br />Please set a secure password below. If you skip this step,
-                you'll be redirected to this page every time you log in.
-              </p>
-            </div>
-          </div>
-          <button
-            onClick={hideTutorial}
-            className="mt-4 block ml-auto py-2 px-4 text-sm font-medium rounded-md bg-opacity-5 bg-gray-700 hover:bg-gray-600 text-gray-100"
-          >
-            Got it
-          </button>
-        </div>
-      </div>
-    );
-  };
-  // ------------------------------------------------------------------------------
-
   return (
-    <div className="relative min-h-screen bg-gradient-to-br from-gray-900 via-black to-gray-900 py-12 px-4 sm:px-6 lg:px-8">
+    <div className="min-h-screen bg-muted/5 py-20 px-6 animate-in fade-in duration-1000">
       <Head>
-        <title>
-          {isFirstTime ? "Welcome! Set Your Password" : "Update Password"}
-        </title>
+        <title>Security Protocol | EMS</title>
       </Head>
 
-      {/* Show tutorial only if first-time, user hasn't updated yet, and overlay not dismissed */}
-      {isFirstTime && !updateSuccess && <TutorialOverlay />}
-
-      {/* Success Overlay */}
-      {updateSuccess && (
-        <div className="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-50">
-          <div className="bg-gray-800 text-white p-8 rounded-xl flex flex-col items-center space-y-2 shadow-2xl border border-gray-600">
-            <FaCheckCircle className="text-4xl text-green-400" />
-            <span className="text-xl font-bold">Password Updated Successfully!</span>
-            <p className="text-center text-sm text-gray-200">
-              Please check your email for a confirmation of your updated credentials.
-            </p>
-          </div>
-        </div>
-      )}
-
-      {/* Main Container */}
-      <div className="max-w-lg mx-auto bg-white/10 backdrop-blur-md shadow-2xl border border-gray-700 rounded-2xl overflow-hidden relative mt-8">
-        {/* Back button for non-first timers */}
-        {!isFirstTime && (
-          <button
-            onClick={() => router.push("/settings")}
-            className="absolute top-4 left-4 inline-flex items-center justify-center w-10 h-10 bg-white/20 rounded-full text-gray-100 hover:bg-white/30 transition-colors"
-            aria-label="Go Back"
-          >
-            <FaArrowLeft className="text-xl" />
-          </button>
+      <AnimatePresence>
+        {updateSuccess && (
+          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 bg-black/60 backdrop-blur-md z-50 flex items-center justify-center p-6">
+            <motion.div initial={{ scale: 0.9, y: 20 }} animate={{ scale: 1, y: 0 }} className="bg-card border border-border p-12 rounded-[4rem] text-center space-y-6 max-w-lg shadow-2xl">
+               <div className="h-24 w-24 rounded-[2.5rem] bg-emerald-500/10 flex items-center justify-center text-emerald-500 mx-auto">
+                  <Icon icon="ph:shield-check-bold" className="text-5xl animate-pulse" />
+               </div>
+               <h2 className="text-3xl font-black tracking-tighter">Protocol Synchronized</h2>
+               <p className="text-sm font-bold text-muted-foreground uppercase tracking-widest leading-relaxed">
+                  Your security credentials have been updated. Initiating system logout for re-authentication...
+               </p>
+            </motion.div>
+          </motion.div>
         )}
+      </AnimatePresence>
 
-        <div className="p-8 sm:p-10">
-          {/* Header Icon + Title */}
-          <div className="text-center mb-10">
-            <FaLock className="mx-auto text-5xl text-gray-100 mb-4" />
-            <h2 className="text-3xl font-extrabold text-white tracking-wide">
-              {isFirstTime ? "Set Your Password" : "Update Password"}
-            </h2>
-            <p className="mt-2 text-sm text-gray-300">
-              {isFirstTime
-                ? "Choose a strong password you’ll remember."
-                : "Enhance your account security by updating your password."
-              }
+      <div className="max-w-2xl mx-auto space-y-10">
+         <Button variant="ghost" onClick={() => router.push("/settings")} className="h-14 px-6 rounded-2xl font-black uppercase tracking-widest text-[0.65rem] group">
+            <Icon icon="ph:arrow-left-bold" className="mr-2 text-lg group-hover:-translate-x-1 transition-transform" />
+            Abort & Return
+         </Button>
+
+         <Card className="rounded-[4rem] border-border bg-card shadow-2xl overflow-hidden relative">
+            <div className="absolute top-0 right-0 h-40 w-40 bg-primary/5 blur-3xl -translate-y-1/2 translate-x-1/2" />
+            <CardHeader className="p-12 pb-6">
+               <div className="flex items-center justify-between">
+                  <div className="space-y-1">
+                     <CardTitle className="text-4xl font-black tracking-tighter">Security Matrix</CardTitle>
+                     <CardDescription className="text-[0.65rem] font-black uppercase tracking-[0.2em]">Credential Rotation Protocol</CardDescription>
+                  </div>
+                  <div className="h-16 w-16 rounded-2xl bg-primary/10 flex items-center justify-center text-primary border border-primary/20">
+                     <Icon icon="ph:lock-key-bold" className="text-3xl" />
+                  </div>
+               </div>
+            </CardHeader>
+            <CardContent className="p-12 pt-0 space-y-10">
+               <form onSubmit={handleUpdate} className="space-y-8">
+                  <div className="space-y-3">
+                     <Label className="text-[0.65rem] font-black uppercase tracking-widest ml-2">Assigned Personnel</Label>
+                     <div className="p-5 rounded-[2rem] bg-muted/5 border border-border flex items-center gap-4">
+                        <div className="h-10 w-10 rounded-xl bg-muted flex items-center justify-center text-primary font-black uppercase tracking-tighter">
+                           {user?.firstName?.[0]}{user?.lastName?.[0]}
+                        </div>
+                        <div>
+                           <p className="text-sm font-bold tracking-tight">{user?.firstName} {user?.lastName}</p>
+                           <p className="text-[0.6rem] font-black text-muted-foreground uppercase tracking-widest">{user?.email}</p>
+                        </div>
+                     </div>
+                  </div>
+
+                  <div className="space-y-4">
+                     <div className="space-y-2">
+                        <Label className="text-[0.65rem] font-black uppercase tracking-widest ml-2">New Security Key</Label>
+                        <div className="relative">
+                           <Input 
+                             type={showPassword ? "text" : "password"} 
+                             value={password} 
+                             onChange={(e) => setPassword(e.target.value)} 
+                             className="h-16 rounded-[1.5rem] bg-muted/5 border-border px-6 pr-14" 
+                             placeholder="Enter high-entropy key..."
+                           />
+                           <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute right-6 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-primary transition-colors">
+                              <Icon icon={showPassword ? "ph:eye-slash-bold" : "ph:eye-bold"} className="text-xl" />
+                           </button>
+                        </div>
+                        {errors.password && <p className="text-[0.6rem] text-destructive font-black uppercase tracking-widest ml-2">{errors.password}</p>}
+                        
+                        {/* Strength Indicator */}
+                        <div className="flex gap-2 mt-4 px-2">
+                           {[1, 2, 3, 4, 5].map((i) => (
+                             <div key={i} className={cn("h-1.5 flex-1 rounded-full transition-all duration-500", i <= getPasswordStrength() ? "bg-primary shadow-[0_0_10px_rgba(var(--primary),0.3)]" : "bg-muted")} />
+                           ))}
+                        </div>
+                        <p className="text-[0.55rem] font-black text-muted-foreground uppercase tracking-widest ml-2 mt-2">Entropy Level: {["Insecure", "Weak", "Basic", "Strong", "Optimal", "Maximum"][getPasswordStrength()]}</p>
+                     </div>
+
+                     <div className="space-y-2">
+                        <Label className="text-[0.65rem] font-black uppercase tracking-widest ml-2">Confirm Protocol Key</Label>
+                        <Input 
+                          type="password" 
+                          value={confirmPassword} 
+                          onChange={(e) => setConfirmPassword(e.target.value)} 
+                          className="h-16 rounded-[1.5rem] bg-muted/5 border-border px-6" 
+                          placeholder="Re-enter security key..." 
+                        />
+                        {errors.confirmPassword && <p className="text-[0.6rem] text-destructive font-black uppercase tracking-widest ml-2">{errors.confirmPassword}</p>}
+                     </div>
+                  </div>
+
+                  {errors.api && (
+                    <div className="p-4 rounded-xl bg-destructive/10 text-destructive flex items-center gap-3">
+                       <Icon icon="ph:warning-circle-bold" className="text-lg" />
+                       <span className="text-[0.65rem] font-black uppercase tracking-widest">{errors.api}</span>
+                    </div>
+                  )}
+
+                  <Button disabled={isSubmitting} type="submit" className="w-full h-18 rounded-[2rem] bg-primary text-white font-black uppercase tracking-[0.2em] text-xs shadow-2xl shadow-primary/30 group relative overflow-hidden">
+                     <span className="relative z-10 flex items-center gap-3">
+                        {isSubmitting ? (
+                          <Icon icon="ph:spinner-gap-bold" className="animate-spin text-2xl" />
+                        ) : (
+                          <>
+                             <span>Commit Security Update</span>
+                             <Icon icon="ph:shield-plus-bold" className="text-xl group-hover:scale-110 transition-transform" />
+                          </>
+                        )}
+                     </span>
+                     <div className="absolute inset-0 bg-gradient-to-r from-primary via-primary/90 to-primary/80 opacity-0 group-hover:opacity-100 transition-opacity" />
+                  </Button>
+               </form>
+            </CardContent>
+         </Card>
+
+         <div className="text-center">
+            <p className="text-[0.6rem] font-black text-muted-foreground uppercase tracking-[0.3em]">
+               System Security Protocol v4.2.1 • Cryptographic Enforcement Active
             </p>
-          </div>
-
-          {/* Personal info display only if NOT first-time */}
-          {!isFirstTime && (
-            <div className="bg-white/10 backdrop-blur-sm p-4 rounded-lg mb-6 text-gray-300 border border-gray-600">
-              <div className="flex justify-between items-center mb-2">
-                <span className="font-semibold text-gray-200">Name:</span>
-                <span>
-                  {user?.firstName} {user?.lastName}
-                </span>
-              </div>
-              <div className="flex justify-between items-center mb-2">
-                <span className="font-semibold text-gray-200">Email:</span>
-                <span>{user?.email}</span>
-              </div>
-              <div className="flex justify-between items-center">
-                <span className="font-semibold text-gray-200">Phone:</span>
-                <span>{user?.phoneNumber}</span>
-              </div>
-            </div>
-          )}
-
-          {/* Password Form */}
-          <form onSubmit={handleUpdate} className="space-y-6">
-            <div>
-              <label className="block text-sm font-medium text-gray-200">
-                New Password
-              </label>
-              <div className="mt-1 relative">
-                <input
-                  type={showPassword ? "text" : "password"}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className="block w-full bg-transparent border border-gray-600 rounded-md px-3 py-2 focus:ring-1 focus:ring-gray-400 text-white placeholder-gray-400"
-                  placeholder="Enter new password"
-                />
-                <div
-                  className="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-300 cursor-pointer"
-                  onClick={() => setShowPassword(!showPassword)}
-                >
-                  {showPassword ? <FaEyeSlash /> : <FaEye />}
-                </div>
-              </div>
-              {errors.password && (
-                <p className="mt-2 text-sm text-red-400">{errors.password}</p>
-              )}
-
-              {/* Password Strength Indicator */}
-              <div className="mt-3 flex space-x-1">
-                {[...Array(5)].map((_, i) => (
-                  <div
-                    key={i}
-                    className={`h-1 w-full rounded-full ${
-                      i < getPasswordStrength() ? "bg-green-500" : "bg-gray-600"
-                    }`}
-                  />
-                ))}
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-gray-200">
-                Confirm New Password
-              </label>
-              <div className="mt-1 relative">
-                <input
-                  type={showConfirmPassword ? "text" : "password"}
-                  value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
-                  className="block w-full bg-transparent border border-gray-600 rounded-md px-3 py-2 focus:ring-1 focus:ring-gray-400 text-white placeholder-gray-400"
-                  placeholder="Confirm new password"
-                />
-                <div
-                  className="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-300 cursor-pointer"
-                  onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                >
-                  {showConfirmPassword ? <FaEyeSlash /> : <FaEye />}
-                </div>
-              </div>
-              {errors.confirmPassword && (
-                <p className="mt-2 text-sm text-red-400">
-                  {errors.confirmPassword}
-                </p>
-              )}
-            </div>
-
-            {/* API errors */}
-            {errors.api && (
-              <p className="text-sm text-red-400 mt-2">{errors.api}</p>
-            )}
-
-            {/* Submit Button */}
-            <button
-              type="submit"
-              disabled={isSubmitting}
-              className="w-full flex justify-center py-3 px-4 border border-transparent rounded-md bg-green-600 text-white font-medium hover:bg-green-500 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500 transition-colors duration-300 mt-6"
-            >
-              {isSubmitting ? "Updating..." : "Update Password"}
-            </button>
-          </form>
-        </div>
+         </div>
       </div>
     </div>
   );
 }
 
-// Server-side function
 export async function getServerSideProps(context: GetServerSidePropsContext) {
   const session = await getSession(context);
-  if (!session || !prisma) {
+  if (!session) {
     return {
       redirect: {
         destination: "/login",
@@ -314,9 +217,7 @@ export async function getServerSideProps(context: GetServerSidePropsContext) {
   }
 
   const user = await prisma.user.findUnique({
-    where: {
-      username: session.user?.username,
-    },
+    where: { username: session.user?.username },
   });
 
   if (!user) {
@@ -330,7 +231,7 @@ export async function getServerSideProps(context: GetServerSidePropsContext) {
 
   return {
     props: {
-      user,
+      user: JSON.parse(JSON.stringify(user)),
     },
   };
 }

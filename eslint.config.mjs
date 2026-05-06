@@ -1,34 +1,24 @@
-const globals = require("globals");
-const pluginJs = require("@eslint/js");
-const tseslint = require("@typescript-eslint/eslint-plugin");
-const parser = require("@typescript-eslint/parser");
+import { dirname } from "path";
+import { fileURLToPath } from "url";
+import { FlatCompat } from "@eslint/eslintrc";
 
-/** @type {import('eslint').Linter.Config} */
-module.exports = {
-  // Specify the environments (e.g., browser, Node.js)
-  env: {
-    browser: true,
-    es2021: true,
-  },
-  parser: parser, // Use TypeScript parser for TypeScript files
-  parserOptions: {
-    ecmaVersion: 2021, // Support modern ECMAScript features
-    sourceType: "module", // Allow the use of imports
-    ecmaFeatures: {
-      jsx: true, // Enable JSX parsing if using React
-    },
-  },
-  plugins: ["@typescript-eslint"], // Add TypeScript plugin
-  extends: [
-    "eslint:recommended", // ESLint recommended rules
-    "plugin:@typescript-eslint/recommended", // TypeScript ESLint recommended rules
-  ],
-  rules: {
-    // Add or override any rules here
-    "no-unused-vars": "warn",
-    "@typescript-eslint/no-unused-vars": "warn",
-  },
-  globals: {
-    ...globals.browser, // Include global browser variables
-  },
-};
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = dirname(__filename);
+
+const compat = new FlatCompat({
+  baseDirectory: __dirname,
+});
+
+const eslintConfig = [
+  ...compat.extends("next/core-web-vitals", "next/typescript"),
+  {
+    rules: {
+      "no-unused-vars": "warn",
+      "@typescript-eslint/no-unused-vars": "warn",
+      "@typescript-eslint/no-explicit-any": "off",
+      "react/no-unescaped-entities": "off"
+    }
+  }
+];
+
+export default eslintConfig;

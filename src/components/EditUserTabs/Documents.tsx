@@ -1,135 +1,39 @@
+// src/components/EditUserTabs/Documents.tsx
 "use client";
 
 import React, { useState, useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
-import { Trash2, ArrowUpSquare, ArrowDownSquare } from "lucide-react";
-import { FiUpload } from "react-icons/fi";
-import { ToastContainer, toast } from "react-toastify";
-import "react-toastify/dist/ReactToastify.css";
-import { Modal } from "@/components/ui/modal";
-import {
-  Accordion,
-  AccordionContent,
-  AccordionItem,
-  AccordionTrigger,
-} from "@/components/ui/accordion";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { Icon } from "@iconify/react";
+import { sileo } from "sileo";
+import { motion, AnimatePresence } from "framer-motion";
+import { cn } from "@/lib/utils";
 
-/** 
- * Categories are already enumerated, 
- * each of these is a valid string literal. 
- */
+import { FusionSelect } from "@/components/forms/fusion/FusionSelect";
+import { FusionSectionHeader } from "@/components/forms/fusion/FusionSectionHeader";
+
 const DocumentCategories = [
-  // Identity
-  "aadhaar_card",
-  "pan_card",
-  "passport",
-  "voter_id",
-  "driving_license",
-  "other_identity_documents",
-
-  // Education
-  "tenth_marksheet",
-  "twelfth_marksheet",
-  "graduation_degree",
-  "masters_degree",
-  "postgraduate_degree",
-  "diploma_certificate",
-  "educational_transcript",
-  "other_educational_documents",
-
-  // Employment
-  "resume",
-  "previous_employment_certificate",
-  "experience_letter",
-  "relieving_letter",
-  "salary_slip",
-  "offer_letter",
-  "appointment_letter",
-  "employment_contract",
-  "other_employment_documents",
-
-  // Certification
-  "professional_certifications",
-  "language_certifications",
-  "technical_certifications",
-  "industry_specific_certifications",
-  "other_certifications",
-
-  // Address Proof
-  "utility_bill",
-  "rental_agreement",
-  "bank_statement",
-  "passport_copy",
-  "ration_card",
-  "lease_agreement",
-  "other_address_proof",
-
-  // Skills
-  "portfolio",
-  "project_documents",
-  "skill_certificates",
-  "training_completion_certificates",
-  "other_skills_documents",
-
-  // Financial
-  "form_16",
-  "it_return",
-  "bank_passbook",
-  "canceled_cheque",
-  "salary_certificate",
-  "other_financial_documents",
-
-  // Insurance
-  "health_insurance_policy",
-  "life_insurance_policy",
-  "motor_insurance",
-  "other_insurance_documents",
-
-  // Legal
-  "nda_agreement",
-  "legal_contracts",
-  "court_clearance_certificate",
-  "police_clearance_certificate",
-  "other_legal_documents",
-
-  // Professional Licenses
-  "engineering_license",
-  "medical_license",
-  "teaching_license",
-  "other_professional_licenses",
-
-  // Company-Specific
-  "signed_policies",
-  "employee_handbook",
-  "non_disclosure_agreement",
-  "non_compete_agreement",
-  "other_company_documents",
-
-  // Dependents
-  "spouse_aadhaar_card",
-  "spouse_pan_card",
-  "child_birth_certificate",
-  "child_school_certificate",
-  "other_dependents_documents",
-
-  // Additional
-  "photo",
-  "medical_certificate",
-  "reference_letters",
-  "birth_certificate",
-  "marriage_certificate",
-  "resignation_letter",
-  "other_documents",
-] as const;
-type DocumentCategory = typeof DocumentCategories[number];
+  { value: "aadhaar_card", label: "Aadhaar Card" },
+  { value: "pan_card", label: "PAN Card" },
+  { value: "passport", label: "Passport" },
+  { value: "voter_id", label: "Voter ID" },
+  { value: "driving_license", label: "Driving License" },
+  { value: "tenth_marksheet", label: "10th Marksheet" },
+  { value: "twelfth_marksheet", label: "12th Marksheet" },
+  { value: "graduation_degree", label: "Graduation Degree" },
+  { value: "masters_degree", label: "Masters Degree" },
+  { value: "resume", label: "Resume / CV" },
+  { value: "experience_letter", label: "Experience Letter" },
+  { value: "relieving_letter", label: "Relieving Letter" },
+  { value: "salary_slip", label: "Salary Slip" },
+  { value: "professional_certifications", label: "Professional Certifications" },
+  { value: "utility_bill", label: "Utility Bill" },
+  { value: "bank_statement", label: "Bank Statement" },
+  { value: "portfolio", label: "Portfolio" },
+  { value: "form_16", label: "Form 16" },
+  { value: "medical_certificate", label: "Medical Certificate" },
+  { value: "photo", label: "Personnel Photo" },
+  { value: "other_documents", label: "Miscellaneous Document" }
+];
 
 interface Document {
   id: string;
@@ -137,7 +41,7 @@ interface Document {
   fileType: string | null;
   size: number;
   dateUploaded: string;
-  category: DocumentCategory;
+  category: string;
   downloadUrl: string;
 }
 
@@ -146,499 +50,236 @@ interface DocumentsSectionProps {
   isEditMode: boolean;
 }
 
-const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
+const MAX_FILE_SIZE = 10 * 1024 * 1024;
 
-const DocumentsSection: React.FC<DocumentsSectionProps> = ({ userUsername, isEditMode }) => {
-  const [documents, setDocuments] = useState<{ [category: string]: Document[] }>({});
+export default function DocumentsSection({ userUsername, isEditMode }: DocumentsSectionProps) {
+  const [documents, setDocuments] = useState<Document[]>([]);
   const [uploading, setUploading] = useState<boolean>(false);
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
-  const [selectedCategory, setSelectedCategory] =
-    useState<DocumentCategory>("other_documents");
+  const [selectedCategory, setSelectedCategory] = useState<string>("other_documents");
   const [uploadProgress, setUploadProgress] = useState<number>(0);
-  const [isDragging, setIsDragging] = useState<boolean>(false);
-  const [isModalOpen, setModalOpen] = useState<boolean>(false);
-  const [selectedImage, setSelectedImage] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const [selectedDocs, setSelectedDocs] = useState<string[]>([]);
 
-  // Fetch documents once
   useEffect(() => {
     const fetchDocuments = async () => {
       try {
-        const response = await fetch(`/api/users/employee-documents/${userUsername}`);
-        if (!response.ok) throw new Error("Failed to fetch documents");
-
+        const response = await fetch(`/api/registry/list?username=${userUsername}&type=PERSONNEL_DOC`);
+        if (!response.ok) throw new Error("Failed to fetch documents from registry");
         const data: Document[] = await response.json();
-        const groupedDocs = data.reduce((acc: Record<string, Document[]>, doc) => {
-          acc[doc.category] = acc[doc.category] || [];
-          acc[doc.category].push(doc);
-          return acc;
-        }, {});
-        setDocuments(groupedDocs);
+        setDocuments(data);
       } catch (error: any) {
-        console.error("Error fetching documents:", error);
-        toast.error(`Failed to fetch documents: ${error.message}`);
+        sileo.error({ title: "Registry Access Failed", description: error.message });
       }
     };
-
-    if (userUsername) {
-      fetchDocuments();
-    }
+    if (userUsername) fetchDocuments();
   }, [userUsername]);
 
-  // File selection
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files) {
       const files = Array.from(e.target.files);
       const validFiles = files.filter((f) => f.size <= MAX_FILE_SIZE);
       if (validFiles.length < files.length) {
-        toast.warn("Some files exceeded the 10MB limit and were omitted.");
+        sileo.warning({ title: "Dimensional Limit Exceeded", description: "Some protocols were omitted (>10MB)." });
       }
       setSelectedFiles(validFiles);
+      if (validFiles.length > 0) {
+        sileo.info({ title: "Assets Staged", description: `${validFiles.length} file(s) staged for registry upload.` });
+      }
     }
   };
 
-  // Handle Upload
   const handleUpload = async () => {
-    if (selectedFiles.length === 0) {
-      toast.info("Please select files to upload.");
-      return;
-    }
-    if (!isEditMode) {
-      toast.info("You must be in Edit Mode to upload documents.");
-      return;
-    }
+    if (selectedFiles.length === 0 || !isEditMode) return;
     setUploading(true);
     setUploadProgress(0);
-
+    
     try {
-      const formData = new FormData();
-      formData.append("category", selectedCategory);
-      selectedFiles.forEach((file) => formData.append("files", file));
+      const uploadedDocs: Document[] = [];
+      let completed = 0;
 
-      const xhr = new XMLHttpRequest();
-      xhr.open("POST", `/api/users/employee-documents/${userUsername}`, true);
+      for (const file of selectedFiles) {
+        const formData = new FormData();
+        formData.append("type", "PERSONNEL_DOC");
+        formData.append("username", userUsername);
+        formData.append("category", selectedCategory);
+        formData.append("file", file);
 
-      // track progress
-      xhr.upload.onprogress = (event) => {
-        if (event.lengthComputable) {
-          const percent = Math.round((event.loaded / event.total) * 100);
-          setUploadProgress(percent);
+        const res = await fetch("/api/registry/sync", {
+          method: "POST",
+          body: formData,
+        });
+
+        if (res.ok) {
+          const data = await res.json();
+          // The API returns 'artifact', let's normalize it to the frontend 'Document' structure
+          const newDoc = {
+            ...data.artifact,
+            downloadUrl: `/api/registry/download?id=${data.artifact.id}`,
+            dateUploaded: new Date(data.artifact.dateCreated || new Date()).toISOString().split('T')[0]
+          };
+          uploadedDocs.push(newDoc);
         }
-      };
-
-      xhr.onload = () => {
-        if (xhr.status === 200) {
-          const uploadedDocs: Document[] = JSON.parse(xhr.responseText);
-          setDocuments((prev) => {
-            const nextDocs = { ...prev };
-            uploadedDocs.forEach((doc) => {
-              if (!nextDocs[doc.category]) {
-                nextDocs[doc.category] = [];
-              }
-              nextDocs[doc.category].push(doc);
-            });
-            return nextDocs;
-          });
-          setSelectedFiles([]);
-          toast.success("Documents uploaded successfully!");
-        } else {
-          let msg = "Failed to upload documents.";
-          try {
-            const err = JSON.parse(xhr.responseText);
-            msg = err?.error || msg;
-          } catch {}
-          toast.error(msg);
-        }
-        setUploading(false);
-        setUploadProgress(0);
-      };
-
-      xhr.onerror = () => {
-        setUploading(false);
-        setUploadProgress(0);
-        toast.error("An error occurred during the upload.");
-      };
-
-      xhr.send(formData);
-    } catch (error: any) {
-      console.error("Upload error:", error);
-      toast.error(`Failed to upload documents: ${error.message}`);
-      setUploading(false);
-      setUploadProgress(0);
-    }
-  };
-
-  // Delete single doc
-  const handleDelete = async (id: string, category: DocumentCategory) => {
-    if (!isEditMode) return;
-    if (!window.confirm("Are you sure you want to delete this document?")) return;
-
-    try {
-      const response = await fetch(`/api/users/employee-documents/${userUsername}`, {
-        method: "DELETE",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ documentId: id }),
-      });
-      if (!response.ok) {
-        let errorMsg = "Failed to delete document.";
-        try {
-          const errData = await response.json();
-          errorMsg = errData.error || errorMsg;
-        } catch {}
-        throw new Error(errorMsg);
+        
+        completed++;
+        setUploadProgress(Math.round((completed / selectedFiles.length) * 100));
       }
 
-      // Remove from state
-      setDocuments((prev) => {
-        const nextDocs = { ...prev };
-        nextDocs[category] = nextDocs[category].filter((d) => d.id !== id);
-        if (nextDocs[category].length === 0) {
-          delete nextDocs[category];
-        }
-        return nextDocs;
+      setDocuments((prev) => [...prev, ...uploadedDocs]);
+      setSelectedFiles([]);
+      sileo.success({ 
+        title: "Artifacts Archived", 
+        description: `Successfully committed ${uploadedDocs.length} personnel document(s) to the secure digital registry dossier.` 
       });
-      toast.success("Document deleted!");
-    } catch (err: any) {
-      toast.error(`Delete error: ${err.message}`);
-    }
-  };
-
-  // Bulk Delete
-  const handleBulkDelete = async () => {
-    if (!isEditMode) return;
-    if (selectedDocs.length === 0) {
-      toast.info("No documents selected for deletion.");
-      return;
-    }
-    if (!window.confirm(`Are you sure you want to delete ${selectedDocs.length} documents?`)) {
-      return;
-    }
-
-    try {
-      await Promise.all(
-        selectedDocs.map(async (id) => {
-          const response = await fetch(`/api/users/employee-documents/${userUsername}`, {
-            method: "DELETE",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ documentId: id }),
-          });
-          if (!response.ok) {
-            const errorData = await response.json();
-            throw new Error(errorData.error || "Failed to delete document");
-          }
-          // Remove from state
-          const categoryKey = Object.keys(documents).find((cat) =>
-            documents[cat].some((doc) => doc.id === id)
-          );
-          if (categoryKey) {
-            setDocuments((prev) => {
-              const nextDocs = { ...prev };
-              nextDocs[categoryKey] = nextDocs[categoryKey].filter((doc) => doc.id !== id);
-              if (nextDocs[categoryKey].length === 0) delete nextDocs[categoryKey];
-              return nextDocs;
-            });
-          }
-        })
-      );
-
-      setSelectedDocs([]);
-      toast.success("Selected documents deleted successfully!");
     } catch (error: any) {
-      console.error("Error deleting documents:", error);
-      toast.error(`Failed to delete documents: ${error.message}`);
+      sileo.error({ title: "Transmission Error", description: error.message });
+    } finally {
+      setUploading(false);
     }
   };
 
-  // Toggle selection for bulk
-  const toggleSelectDoc = (id: string) => {
-    setSelectedDocs((prev) =>
-      prev.includes(id) ? prev.filter((d) => d !== id) : [...prev, id]
-    );
-  };
-
-  // Drag-n-drop
-  const handleDragOver = (e: React.DragEvent<HTMLDivElement>) => {
-    e.preventDefault();
-    setIsDragging(true);
-  };
-  const handleDragLeave = () => setIsDragging(false);
-  const handleDrop = (e: React.DragEvent<HTMLDivElement>) => {
-    e.preventDefault();
-    setIsDragging(false);
-    const files = Array.from(e.dataTransfer.files);
-    const validFiles = files.filter((f) => f.size <= MAX_FILE_SIZE);
-    if (validFiles.length < files.length) {
-      toast.warn("Some files exceeded the 10MB limit and were omitted.");
+  const handleDelete = async (id: string) => {
+    if (!isEditMode) return;
+    try {
+      const response = await fetch(`/api/registry/delete`, {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id, type: "PERSONNEL_DOC" }),
+      });
+      if (!response.ok) throw new Error("Registry purge failed");
+      setDocuments((prev) => prev.filter((d) => d.id !== id));
+      sileo.success({ 
+        title: "Artifact Purged", 
+        description: "The selected personnel document has been permanently de-synchronized and removed from the digital dossier." 
+      });
+    } catch (err: any) {
+      sileo.error({ title: "Purge Error", description: err.message });
     }
-    setSelectedFiles(validFiles);
-  };
-
-  // Optional image preview
-  const openImageModal = (url: string) => {
-    setSelectedImage(url);
-    setModalOpen(true);
-  };
-  const closeImageModal = () => {
-    setSelectedImage(null);
-    setModalOpen(false);
   };
 
   return (
-    <div className="bg-gray-50 p-8 rounded-lg shadow-md text-gray-800">
-      <ToastContainer position="top-right" autoClose={3000} hideProgressBar />
-
-      <h2 className="text-3xl font-bold mb-6">Manage Your Documents</h2>
-
-      {/* Upload Section */}
-      <div
-        className={`mb-8 p-6 border-2 border-dashed rounded-lg ${
-          isDragging ? "border-blue-400 bg-gray-100" : "border-gray-300 bg-gray-200"
-        }`}
-        onDragOver={handleDragOver}
-        onDragLeave={handleDragLeave}
-        onDrop={handleDrop}
-        role="button"
-        tabIndex={0}
-        onKeyDown={(e) => {
-          if ((e.key === "Enter" || e.key === " ") && isEditMode) {
-            fileInputRef.current?.click();
-          }
-        }}
-      >
-        <h3 className="text-xl font-semibold mb-4">Upload Documents</h3>
-        <div className="flex flex-col md:flex-row items-center gap-4">
-          {/* File Input */}
-          <label
-            htmlFor="file-upload"
-            className={`flex items-center px-4 py-2 bg-blue-600 text-white rounded-lg cursor-pointer ${
-              !isEditMode ? "opacity-50 cursor-not-allowed" : "hover:bg-blue-700"
-            }`}
-          >
-            <FiUpload className="w-5 h-5 mr-2" />
-            <span>Choose Files</span>
-            <input
-              id="file-upload"
-              type="file"
-              multiple
-              className="hidden"
-              onChange={handleFileChange}
-              ref={fileInputRef}
+    <div className="space-y-16 max-w-5xl mx-auto">
+      {/* Upload Matrix */}
+      <div className="relative group">
+         <label 
+           htmlFor="doc-upload" 
+           className={cn(
+             "flex flex-col items-center justify-center w-full h-80 border-2 border-dashed border-border rounded-[2.5rem] bg-muted hover:bg-muted/80 transition-all duration-500 cursor-pointer",
+             !isEditMode && "opacity-50 cursor-not-allowed grayscale pointer-events-none"
+           )}
+         >
+            <div className="flex flex-col items-center justify-center p-12 text-center">
+               <div className="h-20 w-20 rounded-[2rem] bg-primary/10 flex items-center justify-center text-primary mb-6 transition-transform duration-500 group-hover:scale-110">
+                  <Icon icon="ph:cloud-arrow-up-bold" className="text-4xl" />
+               </div>
+               <p className="text-xl font-black tracking-tight text-foreground uppercase">Deposit Personnel Artifacts</p>
+               <p className="text-[0.65rem] font-black text-muted-foreground mt-3 uppercase tracking-widest opacity-60">PDF, JPEG, PNG • MAX 10MB PER FILE</p>
+            </div>
+            <input 
+              id="doc-upload" 
+              type="file" 
+              multiple 
+              className="hidden" 
+              onChange={handleFileChange} 
               disabled={!isEditMode}
+              ref={fileInputRef}
             />
-          </label>
-
-          {/* Category Select */}
-          <select
-            value={selectedCategory}
-            onChange={(e) => setSelectedCategory(e.target.value as DocumentCategory)}
-            className="p-2 rounded-lg bg-white border border-gray-300"
-            disabled={!isEditMode}
-          >
-            {DocumentCategories.map((cat) => (
-              <option key={cat} value={cat}>
-                {cat
-                  .split("_")
-                  .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
-                  .join(" ")}
-              </option>
-            ))}
-          </select>
-
-          {/* Upload Button */}
-          <Button
-            onClick={handleUpload}
-            disabled={!isEditMode || uploading || selectedFiles.length === 0}
-            className={`flex items-center bg-green-600 hover:bg-green-700 text-white ${
-              (!isEditMode || uploading || selectedFiles.length === 0) &&
-              "opacity-50 cursor-not-allowed"
-            }`}
-          >
-            {uploading ? (
-              <>
-                <svg
-                  className="animate-spin h-5 w-5 mr-2"
-                  xmlns="http://www.w3.org/2000/svg"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                >
-                  <circle
-                    className="opacity-25"
-                    cx="12"
-                    cy="12"
-                    r="10"
-                    stroke="currentColor"
-                    strokeWidth="4"
-                  ></circle>
-                  <path
-                    className="opacity-75"
-                    fill="currentColor"
-                    d="M4 12a8 8 0 018-8v8H4z"
-                  ></path>
-                </svg>
-                {uploadProgress > 0 && uploadProgress < 100
-                  ? `Uploading... ${uploadProgress}%`
-                  : "Uploading..."}
-              </>
-            ) : (
-              <>
-                <ArrowUpSquare className="w-5 h-5 mr-2" />
-                Upload
-              </>
-            )}
-          </Button>
-        </div>
-
-        {/* Selected Files Preview */}
-        {selectedFiles.length > 0 && (
-          <div className="mt-4">
-            <p className="text-sm mb-2">Files to upload:</p>
-            <ul className="list-disc list-inside space-y-1">
-              {selectedFiles.map((file) => (
-                <li key={file.name}>
-                  {file.name} ({(file.size / (1024 * 1024)).toFixed(2)} MB)
-                </li>
-              ))}
-            </ul>
-            {/* Progress Bar */}
             {uploading && (
-              <div className="mt-2 w-full bg-gray-200 rounded-full h-2.5">
-                <div
-                  className="bg-blue-600 h-2.5 rounded-full"
-                  style={{ width: `${uploadProgress}%` }}
-                />
+              <div className="absolute inset-0 bg-background/90 backdrop-blur-sm rounded-[2.5rem] flex flex-col items-center justify-center p-12 z-20">
+                 <div className="w-full max-w-md space-y-6 text-center">
+                    <div className="flex justify-between text-[0.7rem] font-black uppercase tracking-widest text-primary">
+                       <span>Synchronizing Registry</span>
+                       <span>{uploadProgress}%</span>
+                    </div>
+                    <div className="h-3 w-full bg-muted rounded-full overflow-hidden border border-border shadow-inner">
+                       <motion.div initial={{ width: 0 }} animate={{ width: `${uploadProgress}%` }} className="h-full bg-primary" />
+                    </div>
+                 </div>
               </div>
             )}
-          </div>
-        )}
+         </label>
       </div>
 
-      {/* Documents Listing */}
-      <div>
-        <h3 className="text-xl font-semibold mb-4">Uploaded Documents</h3>
-        {Object.keys(documents).length === 0 ? (
-          <p className="text-gray-500">No documents uploaded yet.</p>
-        ) : (
-          <Accordion type="single" collapsible className="space-y-4">
-            {Object.entries(documents).map(([category, docs]) => (
-              <AccordionItem key={category} value={category}>
-                <AccordionTrigger className="text-lg font-medium text-gray-800">
-                  {category
-                    .split("_")
-                    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
-                    .join(" ")}
-                </AccordionTrigger>
-                <AccordionContent>
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        {isEditMode && (
-                          <TableHead>
-                            <input
-                              type="checkbox"
-                              checked={docs.every((doc) => selectedDocs.includes(doc.id))}
-                              onChange={() => {
-                                if (docs.every((d) => selectedDocs.includes(d.id))) {
-                                  // uncheck all
-                                  setSelectedDocs((prev) =>
-                                    prev.filter((id) => !docs.some((d) => d.id === id))
-                                  );
-                                } else {
-                                  // select all in that category
-                                  setSelectedDocs((prev) => [
-                                    ...prev,
-                                    ...docs
-                                      .filter((d) => !prev.includes(d.id))
-                                      .map((d) => d.id),
-                                  ]);
-                                }
-                              }}
-                            />
-                          </TableHead>
-                        )}
-                        <TableHead>Filename</TableHead>
-                        <TableHead>Date Uploaded</TableHead>
-                        <TableHead>Size (MB)</TableHead>
-                        {isEditMode && <TableHead>Actions</TableHead>}
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {docs.map((doc) => (
-                        <TableRow key={doc.id}>
-                          {isEditMode && (
-                            <TableCell>
-                              <input
-                                type="checkbox"
-                                checked={selectedDocs.includes(doc.id)}
-                                onChange={() => toggleSelectDoc(doc.id)}
-                              />
-                            </TableCell>
-                          )}
-                          <TableCell className="flex items-center">
-                            <ArrowDownSquare className="w-5 h-5 mr-2 text-gray-400" />
-                            {doc.filename}
-                          </TableCell>
-                          <TableCell>
-                            {new Date(doc.dateUploaded).toLocaleDateString()}
-                          </TableCell>
-                          <TableCell>{(doc.size / 1048576).toFixed(2)}</TableCell>
-                          {isEditMode && (
-                            <TableCell>
-                              <div className="flex items-center space-x-3">
-                                <Button
-                                  asChild
-                                  variant="outline"
-                                  size="sm"
-                                  className="text-blue-600"
-                                >
-                                  <a href={doc.downloadUrl} download>
-                                    <ArrowDownSquare className="w-4 h-4 mr-1" />
-                                    Download
-                                  </a>
-                                </Button>
-                                <Button
-                                  type="button"
-                                  variant="destructive"
-                                  size="sm"
-                                  onClick={() => handleDelete(doc.id, doc.category)}
-                                >
-                                  <Trash2 className="w-4 h-4" />
-                                  Delete
-                                </Button>
-                              </div>
-                            </TableCell>
-                          )}
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                </AccordionContent>
-              </AccordionItem>
-            ))}
-          </Accordion>
+      <AnimatePresence>
+        {selectedFiles.length > 0 && !uploading && (
+          <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, scale: 0.98 }} className="p-10 rounded-[2.5rem] bg-primary/5 border border-primary/20 space-y-8 shadow-sm">
+             <div className="flex flex-col md:flex-row items-end gap-10">
+                <div className="flex-1 w-full">
+                   <FusionSelect
+                     label="Asset Classification"
+                     value={selectedCategory}
+                     onValueChange={setSelectedCategory}
+                     options={DocumentCategories}
+                   />
+                </div>
+                <Button onClick={handleUpload} className="h-16 px-12 rounded-2xl bg-primary text-primary-foreground font-black uppercase tracking-widest text-[0.7rem] shadow-lg hover:scale-105 transition-transform active:scale-95">
+                   Commit {selectedFiles.length} Artifact(s)
+                </Button>
+             </div>
+             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                {selectedFiles.map((f, i) => (
+                  <div key={i} className="p-4 rounded-xl bg-card border border-border flex items-center gap-4 overflow-hidden shadow-sm">
+                     <Icon icon="ph:file-bold" className="text-primary/40 text-xl" />
+                     <span className="text-[0.6rem] font-bold text-muted-foreground truncate uppercase tracking-widest">{f.name}</span>
+                  </div>
+                ))}
+             </div>
+          </motion.div>
         )}
+      </AnimatePresence>
+
+      <div className="space-y-10">
+         <FusionSectionHeader
+            icon="ph:folder-user-bold"
+            title="Digital Dossier Inventory"
+            description="Verified personnel artifacts & registry entries"
+         />
+
+         <div className="grid grid-cols-1 gap-6">
+            <AnimatePresence mode="popLayout">
+               {documents.length === 0 ? (
+                 <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="flex flex-col items-center justify-center py-24 bg-muted/30 rounded-[2.5rem] border border-border border-dashed">
+                    <Icon icon="ph:files-bold" className="text-6xl text-muted-foreground/20 mb-8" />
+                    <p className="text-[0.7rem] font-black uppercase tracking-widest text-muted-foreground/40">No artifacts discovered in registry</p>
+                 </motion.div>
+               ) : (
+                 documents.filter(doc => doc && doc.filename).map((doc) => (
+                   <motion.div key={doc.id} layout initial={{ opacity: 0, scale: 0.98 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.98 }} className="flex flex-col md:flex-row items-center justify-between p-8 rounded-[2.5rem] bg-card border border-border group hover:border-primary/20 hover:shadow-md transition-all duration-500 gap-10">
+                      <div className="flex items-center gap-8 flex-1 w-full min-w-0">
+                         <div className="h-16 w-16 rounded-xl bg-muted flex items-center justify-center text-3xl text-muted-foreground/40 border border-border group-hover:text-primary group-hover:bg-primary/5 transition-all duration-500">
+                            <Icon icon={doc.filename.toLowerCase().endsWith('.pdf') ? "ph:file-pdf-bold" : "ph:file-image-bold"} />
+                         </div>
+                         <div className="flex-1 min-w-0">
+                            <h4 className="text-lg font-black tracking-tight truncate text-foreground">{doc.filename}</h4>
+                            <div className="flex items-center gap-4 mt-1">
+                               <span className="text-[0.55rem] font-black bg-primary/5 px-3 py-1 rounded-full text-primary uppercase tracking-widest border border-primary/10">
+                                 {doc.category.replace(/_/g, ' ')}
+                               </span>
+                               <span className="text-[0.55rem] font-black text-muted-foreground/40 uppercase tracking-widest">
+                                 {(doc.size / (1024 * 1024)).toFixed(2)} MB • {new Date(doc.dateUploaded).toLocaleDateString()}
+                               </span>
+                            </div>
+                         </div>
+                      </div>
+
+                      <div className="flex items-center gap-6 w-full md:w-auto">
+                         <Button asChild variant="ghost" className="h-14 px-8 rounded-xl bg-muted border border-border text-muted-foreground hover:text-foreground hover:bg-muted/80 transition-all duration-500">
+                            <a href={doc.downloadUrl} download className="flex items-center gap-3">
+                               <Icon icon="ph:download-simple-bold" className="text-xl" />
+                               <span className="text-[0.6rem] font-black uppercase tracking-widest">Download</span>
+                            </a>
+                         </Button>
+                         {isEditMode && (
+                           <Button variant="ghost" onClick={() => handleDelete(doc.id)} className="h-14 w-14 rounded-xl bg-destructive/5 text-destructive hover:bg-destructive hover:text-destructive-foreground transition-all duration-500">
+                              <Icon icon="ph:trash-bold" className="text-xl" />
+                           </Button>
+                         )}
+                      </div>
+                   </motion.div>
+                 ))
+               )}
+            </AnimatePresence>
+         </div>
       </div>
-
-      {/* Bulk Delete */}
-      {isEditMode && selectedDocs.length > 0 && (
-        <Button
-          onClick={handleBulkDelete}
-          className="bg-red-600 hover:bg-red-700 text-white px-4 py-2 mt-4"
-        >
-          Delete Selected
-        </Button>
-      )}
-
-      {/* Optional Image Modal */}
-      {selectedImage && (
-        <Modal isOpen={isModalOpen} onClose={closeImageModal}>
-          <div className="flex justify-center items-center">
-            <img src={selectedImage} alt="Document Preview" className="max-w-full max-h-full" />
-          </div>
-        </Modal>
-      )}
     </div>
   );
-};
-
-export default DocumentsSection;
+}

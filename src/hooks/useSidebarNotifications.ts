@@ -1,8 +1,8 @@
 // src/hooks/useSidebarNotifications.ts
-import { useEffect, useState } from "react";
+import useSWR from "swr";
+import { defaultFetcher } from "@/lib/fetcher";
 
 export interface NotificationItem {
-  // This is the pivot table ID (UserNotification.id)
   id: string;
   message: string;
   createdAt: string;
@@ -10,77 +10,77 @@ export interface NotificationItem {
   targetUrl?: string;
 }
 
-export function useSidebarNotifications(pollIntervalMs = 10000) {
-  const [notifications, setNotifications] = useState<NotificationItem[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+interface NotificationResponse {
+  notifications: NotificationItem[];
+}
 
-  // Fetch all notifications from /api/notifications?onlyUnread=false
-  async function fetchNotifications() {
-    try {
-      setLoading(true);
-      const res = await fetch("/api/notifications?onlyUnread=false");
-      if (!res.ok) {
-        throw new Error("Failed to fetch notifications");
-      }
-      const data = await res.json();
-      setNotifications(data.notifications || []);
-      setLoading(false);
-    } catch (err: any) {
-      console.error(err);
-      setError(err.message);
-      setLoading(false);
+export function useSidebarNotifications() {
+  // Use SWR for automatic polling (if needed), deduplication, and caching
+  const { data, error, mutate, isLoading } = useSWR<NotificationResponse>(
+    "/api/notifications?onlyUnread=false",
+    defaultFetcher,
+    {
+      refreshInterval: 30000, // Poll every 30s instead of 10s (saves network)
+      revalidateOnFocus: true,
+      dedupingInterval: 2000,
     }
-  }
+  );
 
-  // Mark a single notification as read
+  const notifications = data?.notifications || [];
+
+  // Mark a single notification as read with Optimistic UI update
   async function markNotificationAsRead(userNotificationId: string) {
+    if (!data) return;
+
+    // Optimistic Update
+    const updatedNotifications = notifications.map((n) =>
+      n.id === userNotificationId ? { ...n, isRead: true } : n
+    );
+    
+    mutate({ ...data, notifications: updatedNotifications }, false);
+
     try {
       const res = await fetch(`/api/notifications/${userNotificationId}`, {
         method: "PATCH",
       });
       if (!res.ok) throw new Error("Failed to mark notification as read");
-
-      // Update local state
-      setNotifications((prev) =>
-        prev.map((n) => (n.id === userNotificationId ? { ...n, isRead: true } : n))
-      );
+      
+      // Final revalidation
+      mutate();
     } catch (err) {
       console.error("Error marking notification as read:", err);
+      // Rollback on error
+      mutate();
     }
   }
 
-  // NEW: Mark all notifications as read
+  // Mark all as read with Optimistic UI update
   async function markAllNotificationsAsRead() {
+    if (!data) return;
+
+    // Optimistic Update
+    const updatedNotifications = notifications.map((n) => ({ ...n, isRead: true }));
+    mutate({ ...data, notifications: updatedNotifications }, false);
+
     try {
       const res = await fetch("/api/notifications/markAllRead", {
         method: "PATCH",
       });
-      if (!res.ok) {
-        throw new Error("Failed to mark all notifications as read");
-      }
-
-      // In local state, set all isRead to true
-      setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
+      if (!res.ok) throw new Error("Failed to mark all as read");
+      
+      mutate();
     } catch (err) {
-      console.error("Error marking all notifications as read:", err);
+      console.error("Error marking all as read:", err);
+      mutate();
     }
   }
 
-  useEffect(() => {
-    // 1) Fetch immediately
-    fetchNotifications();
-    // 2) Poll every pollIntervalMs
-    const intervalId = setInterval(fetchNotifications, pollIntervalMs);
-    return () => clearInterval(intervalId);
-  }, [pollIntervalMs]);
-
   return {
     notifications,
-    loading,
+    loading: isLoading,
     error,
-    fetchNotifications,
+    fetchNotifications: mutate,
     markNotificationAsRead,
-    markAllNotificationsAsRead, // expose new method
+    markAllNotificationsAsRead,
   };
 }

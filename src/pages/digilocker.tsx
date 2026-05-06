@@ -1,15 +1,18 @@
 import { useState } from "react";
-import type { Digilocker } from "@prisma/client";
+import type { MediaArtifact } from "@prisma/client";
 import { GetServerSideProps } from "next";
-import { getServerSession } from "next-auth/next";
-import { authOptions } from "./api/auth/[...nextauth]";
+import { getProxyUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { Icon } from "@iconify/react";
 import Head from "next/head";
 import { motion, AnimatePresence } from "framer-motion";
 import { useRouter } from "next/router";
+import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { cn } from "@/lib/utils";
 
-type DigilockerFile = Digilocker & {
+type DigilockerFile = MediaArtifact & {
   formattedDate?: string;
 };
 
@@ -18,7 +21,7 @@ type Props = {
   username?: string;
 };
 
-export default function Digilocker({ digilockerFiles, username }: Props) {
+export default function DigilockerPage({ digilockerFiles, username }: Props) {
   const router = useRouter();
   const [fileList, setFileList] = useState<DigilockerFile[]>(
     digilockerFiles.map(file => ({
@@ -37,12 +40,10 @@ export default function Digilocker({ digilockerFiles, username }: Props) {
     }
     if (event.target.files && event.target.files[0]) {
       const selectedFile = event.target.files[0];
-      // File size validation (5MB limit)
       if (selectedFile.size > 5 * 1024 * 1024) {
         setUploadError("File size exceeds 5MB limit");
         return;
       }
-      // File type validation
       const allowedTypes = ['application/pdf', 'image/png', 'image/jpeg'];
       if (!allowedTypes.includes(selectedFile.type)) {
         setUploadError("Invalid file type. Only PDF, PNG, and JPG are allowed.");
@@ -69,11 +70,7 @@ export default function Digilocker({ digilockerFiles, username }: Props) {
         ]);
       } catch (error) {
         console.error("Error uploading file:", error);
-        setUploadError(
-          error instanceof Error
-            ? error.message
-            : "Failed to upload file. Please try again."
-        );
+        setUploadError(error instanceof Error ? error.message : "Failed to upload file.");
       } finally {
         setLoading(false);
       }
@@ -82,10 +79,8 @@ export default function Digilocker({ digilockerFiles, username }: Props) {
 
   const handleDownload = async (file: DigilockerFile) => {
     try {
-      const response = await fetch(`/api/digilocker/retrieve?id=${file.id}`);
-      if (!response.ok) {
-        throw new Error("Failed to download file");
-      }
+      const response = await fetch(`/api/registry/download?id=${file.id}`);
+      if (!response.ok) throw new Error("Failed to download file");
       const blob = await response.blob();
       const url = window.URL.createObjectURL(blob);
       const link = document.createElement('a');
@@ -97,176 +92,162 @@ export default function Digilocker({ digilockerFiles, username }: Props) {
       window.URL.revokeObjectURL(url);
     } catch (error) {
       console.error("Download error:", error);
-      alert("Failed to download file");
     }
   };
 
   const handleDelete = async (file: DigilockerFile) => {
     try {
-      const response = await fetch(`/api/digilocker/delete?id=${file.id}`, {
-        method: "DELETE",
-      });
-      if (!response.ok) {
-        throw new Error("Failed to delete file");
-      }
+      const response = await fetch(`/api/digilocker/delete?id=${file.id}`, { method: "DELETE" });
+      if (!response.ok) throw new Error("Failed to delete file");
       setFileList(fileList.filter((f) => f.id !== file.id));
       setConfirmDelete(null);
     } catch (error) {
       console.error("Error deleting file:", error);
-      alert("Failed to delete file. Please try again.");
     }
   };
 
   return (
-    <div className="min-h-screen bg-dark-900 text-gray-100 px-4 py-8">
+    <div className="space-y-8 animate-in fade-in duration-500">
       <Head>
-        <title>My Digilocker - Secure Document Storage</title>
-        <meta name="description" content="Securely store and manage your personal documents" />
+        <title>EMS | Digilocker</title>
       </Head>
-      <div className="max-w-4xl mx-auto bg-dark-800 shadow-2xl rounded-2xl overflow-hidden border border-dark-700">
-        <div className="bg-gradient-to-r from-dark-600 to-dark-500 p-6">
-          <h1 className="text-3xl font-bold text-gray-100 flex items-center gap-3 mb-2">
-            <Icon icon="ph:file-text-light" className="w-10 h-10 text-primary-400" />
-            My Digilocker
-          </h1>
-          <p className="text-sm text-gray-300 mb-4">
-            Your private, secure digital document vault. Safely store, manage, and access important personal documents with ease.
-          </p>
-          <div className="flex items-center space-x-2">
-            <span className="text-sm text-gray-300">Welcome, {username}</span>
-          </div>
+
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-4xl font-black tracking-tighter">My Digilocker</h1>
+          <p className="text-muted-foreground font-medium">Securely store and manage your personal documents.</p>
+        </div>
+        <div className="flex items-center gap-2">
+           <Badge variant="secondary" className="px-3 py-1 font-bold">{fileList.length} Saved Files</Badge>
+        </div>
+      </div>
+
+      <div className="grid lg:grid-cols-12 gap-8">
+        {/* Upload Panel */}
+        <div className="lg:col-span-4">
+          <Card className="rounded-[2.5rem] border-border bg-card shadow-xl overflow-hidden sticky top-10">
+            <CardHeader className="bg-primary/5 border-b border-border p-8">
+              <CardTitle className="text-xl font-black tracking-tight flex items-center gap-2">
+                <Icon icon="ph:cloud-arrow-up-bold" className="text-primary" />
+                Upload Center
+              </CardTitle>
+              <CardDescription className="font-medium">Drag & drop your files here.</CardDescription>
+            </CardHeader>
+            <CardContent className="p-8 space-y-6">
+              <label className="flex flex-col items-center justify-center w-full h-48 border-2 border-dashed border-border rounded-3xl cursor-pointer hover:bg-muted/50 hover:border-primary/30 transition-all group">
+                <div className="flex flex-col items-center justify-center space-y-3">
+                  <div className="h-14 w-14 rounded-2xl bg-primary/10 flex items-center justify-center text-primary group-hover:scale-110 transition-transform">
+                    <Icon icon="ph:file-plus-bold" className="text-3xl" />
+                  </div>
+                  <div className="text-center">
+                    <p className="text-sm font-black uppercase tracking-widest text-primary">Browse Files</p>
+                    <p className="text-[0.6rem] text-muted-foreground font-bold uppercase tracking-widest mt-1">PDF, PNG, JPG (5MB MAX)</p>
+                  </div>
+                </div>
+                <input type="file" className="hidden" onChange={handleFileUpload} accept=".pdf,.png,.jpg,.jpeg" />
+              </label>
+
+              {loading && (
+                <div className="space-y-3">
+                  <div className="w-full bg-muted rounded-full h-1.5 overflow-hidden">
+                    <div className="bg-primary h-full w-[60%] animate-pulse" />
+                  </div>
+                  <p className="text-[0.6rem] font-black text-center text-primary uppercase tracking-widest">Uploading Securely...</p>
+                </div>
+              )}
+
+              {uploadError && (
+                <div className="flex items-center gap-2 text-destructive text-xs font-bold bg-destructive/10 p-3 rounded-xl">
+                  <Icon icon="ph:warning-circle-bold" className="text-lg" />
+                  <span>{uploadError}</span>
+                </div>
+              )}
+            </CardContent>
+          </Card>
         </div>
 
-        <div className="p-6">
-          {/* File Upload Section */}
-          <div className="mb-6">
-            <div className="flex items-center justify-center w-full">
-              <label className="flex flex-col items-center justify-center w-full h-32 border-2 border-dark-600 border-dashed rounded-lg cursor-pointer bg-dark-700 hover:bg-dark-600 transition">
-                <div className="flex flex-col items-center justify-center pt-5 pb-6">
-                  <Icon icon="ph:cloud-arrow-up" className="w-10 h-10 text-primary-400 mb-2" />
-                  <p className="mb-2 text-sm text-gray-400">
-                    <span className="font-semibold text-primary-300">Click to upload</span> or drag and drop
-                  </p>
-                  <p className="text-xs text-gray-500">PDF, PNG, JPG (MAX. 5MB)</p>
-                </div>
-                <input
-                  type="file"
-                  className="hidden"
-                  onChange={handleFileUpload}
-                  accept=".pdf,.png,.jpg,.jpeg"
-                />
-              </label>
-            </div>
-            {loading && (
-              <div className="mt-4 w-full bg-dark-600 rounded-full h-2.5">
-                <div className="bg-primary-500 h-2.5 rounded-full animate-pulse" style={{ width: '45%' }}></div>
-              </div>
-            )}
-            {uploadError && (
-              <div className="mt-4 text-red-400 text-sm">{uploadError}</div>
-            )}
-          </div>
-
-          {/* File List Section */}
+        {/* Files Panel */}
+        <div className="lg:col-span-8">
           {fileList.length === 0 ? (
-            <div className="text-center py-12 text-gray-500">
-              <Icon icon="ph:file-light" className="w-20 h-20 mx-auto mb-4 text-primary-400" />
-              <p className="text-xl">No files uploaded yet</p>
-              <p className="text- sm">Upload your documents to get started.</p>
+            <div className="h-full min-h-[400px] flex flex-col items-center justify-center bg-muted/20 rounded-[2.5rem] border-2 border-dashed border-border p-12 text-center">
+               <Icon icon="ph:folder-simple-dashed-bold" className="text-6xl text-muted-foreground/30 mb-4" />
+               <h3 className="text-xl font-black tracking-tight mb-1">Your vault is empty</h3>
+               <p className="text-muted-foreground font-medium">Upload your first document to see it here.</p>
             </div>
           ) : (
-            fileList.map((file) => (
-              <motion.div
-                key={file.id}
-                className="flex justify-between items-center bg-dark-700 p-4 rounded-lg mb-4"
-              >
-                <div>
-                  <h2 className="text-lg font-semibold text-gray-100">{file.filename}</h2>
-                  <p className="text-sm text-gray-400">{file.formattedDate}</p>
-                </div>
-                <div className="flex gap-2">
-                  <button
-                    onClick={() => handleDownload(file)}
-                    className="bg-primary-500 text-gray-100 px-3 py-1.5 rounded-md hover:bg-primary-600 transition"
+            <div className="grid gap-4">
+              <AnimatePresence mode="popLayout">
+                {fileList.map((file) => (
+                  <motion.div
+                    key={file.id}
+                    layout
+                    initial={{ opacity: 0, scale: 0.95 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    exit={{ opacity: 0, scale: 0.95 }}
+                    className="group bg-card border border-border p-5 rounded-[2rem] flex items-center justify-between gap-4 hover:border-primary/20 hover:shadow-xl hover:shadow-primary/5 transition-all"
                   >
-                    Download
-                  </button>
-                  <button
-                    onClick={() => setConfirmDelete(file)}
-                    className="bg-red-500 text-gray-100 px-3 py-1.5 rounded-md hover:bg-red-600 transition"
-                  >
-                    Delete
-                  </button>
-                </div>
-              </motion.div>
-            ))
+                    <div className="flex items-center gap-4">
+                      <div className="h-12 w-12 rounded-2xl bg-muted flex items-center justify-center text-xl text-primary border border-border group-hover:bg-primary group-hover:text-primary-foreground transition-all">
+                        <Icon icon={(file.fileType || '').includes('pdf') ? "ph:file-pdf-bold" : (file.fileType || '').includes('image') ? "ph:file-image-bold" : "ph:file-bold"} />
+                      </div>
+                      <div>
+                        <h2 className="font-black tracking-tight truncate max-w-[200px] sm:max-w-md">{file.filename}</h2>
+                        <p className="text-[0.65rem] font-bold text-muted-foreground uppercase tracking-widest">{file.formattedDate}</p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                      <Button size="sm" variant="secondary" className="rounded-xl font-black h-9 px-4" onClick={() => handleDownload(file)}>
+                        <Icon icon="ph:download-simple-bold" className="mr-2" />
+                        GET
+                      </Button>
+                      <Button size="sm" variant="ghost" className="rounded-xl font-black h-9 w-9 p-0 text-destructive hover:bg-destructive/10 hover:text-destructive" onClick={() => setConfirmDelete(file)}>
+                        <Icon icon="ph:trash-bold" />
+                      </Button>
+                    </div>
+                  </motion.div>
+                ))}
+              </AnimatePresence>
+            </div>
           )}
         </div>
-
-        {/* Delete Confirmation Modal */}
-        <AnimatePresence>
-  {confirmDelete && (
-    <motion.div 
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
-      className="fixed inset-0 bg-black bg-opacity-80 flex items-center justify-center z-50 p-4 backdrop-blur-sm" // Added backdrop-blur-sm
-    >
-      <motion.div
-        initial={{ scale: 0.9, opacity: 0 }}
-        animate={{ scale: 1, opacity: 1 }}
-        exit={{ scale: 0.9, opacity: 0 }}
-        className="bg-dark-800 rounded-xl p-6 max-w-md w-full shadow-lg" // Changed bg-dark-700 to bg-dark-800 for better contrast
-      >
-        <div className="flex items-center mb-4">
-          <Icon icon="ph:warning" className="w-8 h-8 text-yellow-500 mr-3" />
-          <h2 className="text-xl font-bold text-gray-100">Confirm Deletion</h2>
-        </div>
-        <p className="text-gray-300 mb-4">
-          Are you sure you want to delete {confirmDelete.filename ?? "this file"}? 
-          This action cannot be undone.
-        </p>
-        <div className="flex justify-end space-x-3">
-          <button
-            onClick={() => setConfirmDelete(null)}
-            className="bg-dark-600 text-gray-300 px-4 py-2 rounded-md hover:bg-dark-500 transition"
-          >
-            Cancel
-          </button>
-          <button
-            onClick={() => handleDelete(confirmDelete)}
-            className="bg-red-500 text-white px-4 py-2 rounded-md hover:bg-red-600 transition"
-          >
-            Delete
-          </button>
-        </div>
-      </motion.div>
-    </motion.div>
-  )}
-</AnimatePresence>
       </div>
+
+      {/* Simplified Delete Modal */}
+      <AnimatePresence>
+        {confirmDelete && (
+          <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
+            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="absolute inset-0 bg-background/80 backdrop-blur-md" onClick={() => setConfirmDelete(null)} />
+            <motion.div initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.95, opacity: 0 }} className="relative bg-card border border-border rounded-[2.5rem] p-10 max-w-sm w-full shadow-2xl space-y-6">
+              <div className="h-16 w-16 rounded-3xl bg-destructive/10 flex items-center justify-center text-destructive mx-auto">
+                 <Icon icon="ph:warning-bold" className="text-3xl" />
+              </div>
+              <div className="text-center space-y-2">
+                <h2 className="text-xl font-black tracking-tight">Erase Document?</h2>
+                <p className="text-sm text-muted-foreground font-medium italic">"{confirmDelete.filename}" will be permanently removed.</p>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <Button variant="outline" className="rounded-2xl font-black uppercase tracking-widest text-xs h-12" onClick={() => setConfirmDelete(null)}>Keep it</Button>
+                <Button variant="destructive" className="rounded-2xl font-black uppercase tracking-widest text-xs h-12 shadow-lg shadow-destructive/20" onClick={() => handleDelete(confirmDelete)}>Erase</Button>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }
 
 export const getServerSideProps: GetServerSideProps = async (context) => {
-  const session = await getServerSession(context.req, context.res, authOptions);
-  if (session) {
-    const digilockerFiles = await prisma.digilocker.findMany({
-      where: {
-        userUsername: session.user.username,
+  const userFromProxy = await getProxyUser(context.req);
+  if (userFromProxy) {
+    const digilockerFiles = await prisma.mediaArtifact.findMany({
+      where: { 
+        userUsername: userFromProxy.username,
+        category: 'digilocker'
       },
-      select: {
-        id: true,
-        filename: true,
-        userUsername: true,
-        dateCreated: true,
-        size: true,
-        mimetype: true
-      },
+      select: { id: true, filename: true, userUsername: true, dateCreated: true, size: true, fileType: true, category: true, data: false },
     });
-    return { props: { digilockerFiles, username: session.user.username } };
-  } else {
-    return { props: { digilockerFiles: [], username: null } };
+    return { props: { digilockerFiles: JSON.parse(JSON.stringify(digilockerFiles)), username: userFromProxy.username } };
   }
+  return { props: { digilockerFiles: [], username: null } };
 };

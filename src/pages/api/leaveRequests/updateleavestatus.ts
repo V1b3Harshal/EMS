@@ -37,9 +37,28 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         return res.status(404).json({ error: "User  not found" });
       }
 
+      const oldStatus = (await prisma.leaveRequest.findUnique({
+        where: { id: id as string },
+        select: { requestStatus: true },
+      }))?.requestStatus || "Unknown";
+
       const updatedLeaveRequest = await prisma.leaveRequest.update({
         where: { id: id as string },
         data: { requestStatus, dateResponded: new Date() },
+      });
+
+      // Audit Log
+      await prisma.auditLog.create({
+        data: {
+          action: "LEAVE_STATUS_UPDATE",
+          performedBy: "ADMIN_HR_SYSTEM", // Note: ideally we should have session user here
+          targetUsername: user.username,
+          userUsername: user.username,
+          details: JSON.stringify({
+            id,
+            status: { old: oldStatus, new: requestStatus },
+          }),
+        },
       });
 
       if (requestStatus === "Accepted" || requestStatus === "Declined") {

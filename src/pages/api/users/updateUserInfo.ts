@@ -2,7 +2,7 @@ import type { NextApiRequest, NextApiResponse } from "next";
 import { prisma } from "@/lib/prisma";
 import bcrypt from "bcryptjs";
 import { getServerSession } from "next-auth/next";
-import { authOptions } from "../auth/[...nextauth]";
+import { authOptions } from "@/lib/auth-config";
 import { PrismaClientKnownRequestError } from "@prisma/client/runtime/library";
 import { sendUpdateEmail } from "@/lib/sendUserUpdateEmail"; // Import the sendUpdateEmail function
 

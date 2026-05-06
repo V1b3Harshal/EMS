@@ -1,18 +1,18 @@
 import { Prisma, User } from "@prisma/client";
 import { GetServerSideProps } from "next";
-import { getSession } from "next-auth/react";
+import { getProxyUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import Link from "next/link";
 import Head from "next/head";
 import { motion } from "framer-motion";
 import { Icon } from "@iconify/react";
-import Input from "@/components/Input";
+import { Input } from "@/components/ui/input";
 import { SetStateAction, useState } from "react";
 
 const userWithDocumentCount = Prisma.validator<Prisma.UserDefaultArgs>()({
   include: {
     _count: {
-      select: { documents: true },
+      select: { mediaArtifacts: true },
     },
   },
 });
@@ -109,8 +109,8 @@ export default function ManageDocuments({ users }: Props) {
                     {user.lastName}
                   </h1>
                   <p>
-                    {user._count.documents}{" "}
-                    {user._count.documents == 1 ? "document" : "documents"}{" "}
+                    {user._count.mediaArtifacts}{" "}
+                    {user._count.mediaArtifacts == 1 ? "document" : "documents"}{" "}
                     uploaded
                   </p>
                 </Link>
@@ -125,23 +125,13 @@ export default function ManageDocuments({ users }: Props) {
 
 export const getServerSideProps: GetServerSideProps = async (context) => {
 
-   // Get user session
-   const session = await getSession(context);
-
-   // Check if the user is logged in and has the HR role
-   if (!session || !session.user || session.user.role !== "HR") {
-     return {
-       redirect: {
-         destination: "/unauthorized",
-         permanent: false,
-       },
-     };
-   }
+  // Authentication and Role checks are now handled at the edge by proxy.ts
+  // We can just fetch the data directly
  
   const users = await prisma.user.findMany({
     include: {
       _count: {
-        select: { documents: true },
+        select: { mediaArtifacts: true },
       },
     },
   });

@@ -2,7 +2,7 @@
 import { NextApiRequest, NextApiResponse } from "next"
 import { prisma } from "@/lib/prisma"
 import { getServerSession } from "next-auth/next"
-import { authOptions } from "../auth/[...nextauth]"
+import { authOptions } from "@/lib/auth-config"
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   const { id } = req.query; // This is the pivot (UserNotification) ID

@@ -37,7 +37,68 @@ interface AuditLog {
     auditLogs.forEach((log) => {
       try {
         const details = JSON.parse(log.details);
-  
+
+        // Special handling for artifact actions that don't follow the {old, new} diff pattern
+        if (log.action === "UPLOAD_ARTIFACT") {
+          const field = `Registry › ${details.category || 'Artifact'}`;
+          if (!changeHistory[field]) changeHistory[field] = [];
+          changeHistory[field].push({
+            old: "N/A",
+            new: `Uploaded: ${details.filename || 'New Asset'}`,
+            datePerformed: log.datePerformed,
+            performedBy: log.performedBy,
+          });
+          return;
+        }
+
+        if (log.action === "APPROVE_ARTIFACT") {
+          const field = `Registry › Verification`;
+          if (!changeHistory[field]) changeHistory[field] = [];
+          changeHistory[field].push({
+            old: "Pending",
+            new: `Approved: ${details.filename}`,
+            datePerformed: log.datePerformed,
+            performedBy: log.performedBy,
+          });
+          return;
+        }
+
+        if (log.action === "REJECT_ARTIFACT") {
+          const field = `Registry › Verification`;
+          if (!changeHistory[field]) changeHistory[field] = [];
+          changeHistory[field].push({
+            old: "Pending",
+            new: `Rejected: ${details.filename} (${details.reason || 'No reason provided'})`,
+            datePerformed: log.datePerformed,
+            performedBy: log.performedBy,
+          });
+          return;
+        }
+
+        if (log.action === "DELETE_ARTIFACT") {
+          const field = `Registry › Purge`;
+          if (!changeHistory[field]) changeHistory[field] = [];
+          changeHistory[field].push({
+            old: details.filename,
+            new: "Purged from Registry",
+            datePerformed: log.datePerformed,
+            performedBy: log.performedBy,
+          });
+          return;
+        }
+
+        if (log.action === "LEAVE_STATUS_UPDATE") {
+          const field = `Leave › Protocol Update`;
+          if (!changeHistory[field]) changeHistory[field] = [];
+          changeHistory[field].push({
+            old: details.status?.old || "N/A",
+            new: details.status?.new || "N/A",
+            datePerformed: log.datePerformed,
+            performedBy: log.performedBy,
+          });
+          return;
+        }
+
         const traverse = (obj: any, path: string = '') => {
           for (const key in obj) {
             if (obj.hasOwnProperty(key)) {

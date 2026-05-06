@@ -5,9 +5,10 @@ import { IncomingForm, File as FormidableFile, Files } from "formidable";
 import path from "path";
 import fs from "fs/promises"; // Using promises for async operations
 import { prisma } from "@/lib/prisma";
-import { getServerSession } from "next-auth/next";
-import { authOptions } from "../auth/[...nextauth]";
+import { getProxyUser } from "@/lib/auth";
 import { PrismaClientKnownRequestError } from "@prisma/client/runtime/library";
+
+const ALLOWED_ROLES = ["ADMIN", "HR"];
 
 // Disable the default body parser to handle multipart/form-data
 export const config = {
@@ -87,19 +88,26 @@ const handler = async (req: NextApiRequest, res: NextApiResponse) => {
   }
 
   try {
-    // Validate session
-    const session = await getServerSession(req, res, authOptions);
-    if (!session) {
+    // Validate session via Proxy
+    const sessionUser = await getProxyUser(req);
+    if (!sessionUser) {
       return res.status(401).json({ message: "Unauthorized" });
-    }
-
-    const username = session.user?.username;
-    if (!username) {
-      return res.status(400).json({ message: "Invalid session data: Username missing." });
     }
 
     // Parse the incoming form data
     const { fields, files } = await parseForm(req);
+
+    // Determine target username (Admin/HR can target others)
+    let targetUsername = sessionUser.username;
+    const requestedUsername = (req.query.username as string) || (fields as any).username;
+    
+    if (requestedUsername && requestedUsername !== sessionUser.username) {
+      if (ALLOWED_ROLES.includes(sessionUser.role as string)) {
+        targetUsername = requestedUsername;
+      } else {
+        return res.status(403).json({ message: "Forbidden: You cannot update another user's image." });
+      }
+    }
 
     // Extract avatar image data
     const { avatarImageUrl } = fields;
@@ -127,20 +135,19 @@ const handler = async (req: NextApiRequest, res: NextApiResponse) => {
 
       // Fetch the current user to get the old avatar image path
       const currentUser = await prisma.user.findUnique({
-        where: { username },
+        where: { username: targetUsername },
       });
 
       if (
         currentUser &&
-        currentUser.avatarImageUrl &&
-        currentUser.avatarImageUrl !== "/default-avatar.png"
+        currentUser.avatarImageUrl
       ) {
         const oldImagePath = path.join(process.cwd(), "public", currentUser.avatarImageUrl);
         try {
           await fs.unlink(oldImagePath);
           console.log("Old image deleted:", oldImagePath);
         } catch (err) {
-          console.error("Failed to delete old image:", err);
+          await fs.unlink(oldImagePath).catch(() => {}); // cleanup if needed
         }
       }
     }
@@ -148,17 +155,16 @@ const handler = async (req: NextApiRequest, res: NextApiResponse) => {
     // Handle avatar image removal
     let avatarImageUrlToUpdate: string | null = null;
     if (avatarImageUrl === "") {
-      avatarImageUrlToUpdate = "/default-avatar.png";
+      avatarImageUrlToUpdate = null;
 
       // Fetch the current user to get the old avatar image path
       const currentUser = await prisma.user.findUnique({
-        where: { username },
+        where: { username: targetUsername },
       });
 
       if (
         currentUser &&
-        currentUser.avatarImageUrl &&
-        currentUser.avatarImageUrl !== "/default-avatar.png"
+        currentUser.avatarImageUrl
       ) {
         const oldImagePath = path.join(process.cwd(), "public", currentUser.avatarImageUrl);
         try {
@@ -172,13 +178,13 @@ const handler = async (req: NextApiRequest, res: NextApiResponse) => {
 
     // Prepare data to update
     const dataToUpdate: {
-      avatarImageUrl?: string;
+      avatarImageUrl?: string | null;
     } = {};
 
     if (newAvatarImageUrl) {
       dataToUpdate.avatarImageUrl = newAvatarImageUrl;
-    } else if (avatarImageUrlToUpdate) {
-      dataToUpdate.avatarImageUrl = avatarImageUrlToUpdate;
+    } else if (avatarImageUrlToUpdate === null) {
+      dataToUpdate.avatarImageUrl = null;
     }
 
     if (Object.keys(dataToUpdate).length === 0) {
@@ -187,7 +193,7 @@ const handler = async (req: NextApiRequest, res: NextApiResponse) => {
 
     // Update user in the database
     const updatedUser = await prisma.user.update({
-      where: { username },
+      where: { username: targetUsername },
       data: dataToUpdate,
       select: {
         id: true,

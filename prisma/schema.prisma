@@ -178,6 +178,7 @@ enum DocumentCategory {
   marriage_certificate
   resignation_letter
   other_documents
+  digilocker
   others
 }
 
@@ -218,14 +219,11 @@ model User {
   // Relations
   refreshTokens     RefreshToken[]     @relation("UserRefreshTokens")
   leaveRequests     LeaveRequest[]     @relation("UserLeaveRequests")
-  digilocker        Digilocker[]       @relation("UserDigilocker")
-  documents         Document[]         @relation("UserDocuments")
+  mediaArtifacts    MediaArtifact[]    @relation("UserMediaArtifacts")
   tickets           Ticket[]           @relation("UserTickets")
   messages          Message[]          @relation("UserMessages")
-  hrDocuments       HrDocument[]       @relation("UserHrDocuments")
   otps              OTP[]              @relation("UserOTPs")
   qualifications    Qualification[]    @relation("UserQualifications")
-  employeeDocuments EmployeeDocument[] @relation("UserEmployeeDocuments")
   attendances       Attendance[]       @relation("UserAttendances")
   experiences       Experience[]       @relation("UserExperiences")
   certifications    Certification[]    @relation("UserCertifications")
@@ -345,68 +343,26 @@ model Certification {
   @@index([username])
 }
 
-model EmployeeDocument {
+model MediaArtifact {
   id           String            @id @default(auto()) @map("_id") @db.ObjectId
   filename     String
   fileType     String?
-  data         Bytes
-  size         Int
-  dateUploaded DateTime          @default(now())
+  data         Bytes?
+  size         Int?
+  dateCreated  DateTime          @default(now())
   userUsername String
   category     DocumentCategory?
-
-  user User @relation("UserEmployeeDocuments", fields: [userUsername], references: [username], onDelete: Cascade)
-}
-
-model LeaveRequest {
-  id            String    @id @default(auto()) @map("_id") @db.ObjectId
-  reason        String
-  startDate     DateTime
-  endDate       DateTime
-  requestStatus String    @default("Pending")
-  dateCreated   DateTime  @default(now())
-  dateResponded DateTime?
-  userUsername  String
-  user          User      @relation("UserLeaveRequests", fields: [userUsername], references: [username], onDelete: Cascade)
-}
-
-model Digilocker {
-  id           String   @id @default(auto()) @map("_id") @db.ObjectId
-  filename     String?
-  size         Int?
-  mimetype     String?
-  data         Bytes?
-  dateCreated  DateTime @default(now())
-  userUsername String
-  user         User     @relation("UserDigilocker", fields: [userUsername], references: [username], onDelete: Cascade)
-}
-
-model HrDocument {
-  id                String   @id @default(auto()) @map("_id") @db.ObjectId
-  filename          String
-  submittedBy       String
-  submitterFullName String
-  department        String
-  position          String
-  dateSubmitted     DateTime
-  fileSize          Int?
-  data              Bytes?
-  status            String   @default("Pending")
-  rejectionReason   String?
-  user              User?    @relation("UserHrDocuments", fields: [submittedBy], references: [username], onDelete: Cascade)
-}
-
-model Document {
-  id           String   @id @default(auto()) @map("_id") @db.ObjectId
-  filename     String
-  data         Bytes
-  size         Int                      // ← new!
-  dateCreated  DateTime @default(now())
-  userUsername String
-
-  user User @relation("UserDocuments", fields: [userUsername], references: [username], onDelete: Cascade)
+  
+  // For specialized artifacts
+  month        Int?              // For Payslips
+  year         Int?              // For Payslips
+  status       String?           @default("ACTIVE") // For review workflows
+  
+  user User @relation("UserMediaArtifacts", fields: [userUsername], references: [username], onDelete: Cascade)
 
   @@index([userUsername])
+  @@index([category])
+  @@index([year, month])
 }
 
 
@@ -531,4 +487,16 @@ model Geofence {
   radius    Float
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+}
+
+model LeaveRequest {
+  id            String    @id @default(auto()) @map("_id") @db.ObjectId
+  reason        String
+  startDate     DateTime
+  endDate       DateTime
+  requestStatus String    @default("Pending")
+  dateCreated   DateTime  @default(now())
+  dateResponded DateTime?
+  userUsername  String
+  user          User      @relation("UserLeaveRequests", fields: [userUsername], references: [username], onDelete: Cascade)
 }

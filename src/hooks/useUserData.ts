@@ -18,13 +18,13 @@ export interface EmergencyContact {
   name: string;
   relationship: string;
   phoneNumber: string;
-  email: string;
+  email?: string;
 }
 
 export interface Qualification {
   name: string;
   level: string;
-  specializations: string[];
+  specializations?: string[];
   institution: string;
 }
 
@@ -32,8 +32,8 @@ export interface Experience {
   jobTitle: string;
   company: string;
   startDate: string;
-  endDate: string;
-  description: string;
+  endDate?: string;
+  description?: string;
 }
 
 export interface Certification {
@@ -70,6 +70,7 @@ export interface User {
   certifications: Certification[];
   emergencyContacts: EmergencyContact[];
   profileImageUrl?: string;
+  avatarImageUrl?: string;
   workLocation?: string;
 }
 
@@ -137,8 +138,6 @@ export function useUserData(): UseUserDataReturn {
 
   /**
    * Update user data (PUT /api/users/updateUser).
-   * The `user` param should be the full or partial user object 
-   * that you want to update, including { username }.
    */
   const updateUser = useCallback(
     async (user: Partial<User> & { resetPassword?: boolean }) => {
@@ -157,16 +156,14 @@ export function useUserData(): UseUserDataReturn {
           const errData = await response.json();
           throw new Error(errData.message || "Failed to update user.");
         }
-
-        // Optionally re-fetch user data or reload:
-        router.reload();
       } catch (err: any) {
         setError(err.message || "Error updating user data.");
+        throw err;
       } finally {
         setStatus((prev) => ({ ...prev, isSubmitting: false }));
       }
     },
-    [router]
+    []
   );
 
   /**
@@ -189,16 +186,14 @@ export function useUserData(): UseUserDataReturn {
           const errData = await response.json();
           throw new Error(errData.message || "Failed to delete user.");
         }
-
-        // After deleting, redirect or update state:
-        router.push("/manage/users");
       } catch (err: any) {
         setError(err.message || "Error deleting user.");
+        throw err;
       } finally {
         setStatus((prev) => ({ ...prev, isDeleting: false }));
       }
     },
-    [router]
+    []
   );
 
   return {

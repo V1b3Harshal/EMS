@@ -8,15 +8,14 @@ import { useState, FormEvent } from "react";
 import { useSession } from "next-auth/react";
 import { GetServerSideProps } from "next";
 import { getServerSession } from "next-auth/next";
-import { authOptions } from "../../api/auth/[...nextauth]";
+import { authOptions } from "@/lib/auth-config";
 import { Ticket, Prisma } from "@prisma/client";
 import BackButton from "@/components/BackButton";
 import { Button } from "@/components/ui/button"; // shadcn UI Button
 import { Textarea } from "@/components/ui/textarea"; // shadcn UI Textarea
 import { Send, UserCircle } from "lucide-react"; // Lucide-react icons
 import { motion } from "framer-motion";
-import { ToastContainer, toast } from "react-toastify"; // react-toastify for toasts
-import "react-toastify/dist/ReactToastify.css"; // react-toastify styles
+import { sileo } from "sileo";
 import TicketStatus from "@/components/TicketStatus";
 import { prisma } from "@/lib/prisma"; // Ensure correct import
 
@@ -59,7 +58,10 @@ export default function UserTicket({ ticket: initialTicket, messages }: Props) {
     e.preventDefault();
 
     if (message.trim() === "") {
-      toast.error("Please type a message before sending.");
+      sileo.error({
+        title: "Empty Message",
+        description: "Communication requires content. Please type a message."
+      });
       return;
     }
 
@@ -75,10 +77,16 @@ export default function UserTicket({ ticket: initialTicket, messages }: Props) {
       const newComment: MessageWithUser = response.data;
       setCommentList([...commentList, newComment]);
       setMessage("");
-      toast.success("Message sent successfully!");
+      sileo.success({
+        title: "Message Dispatched",
+        description: "Your response has been appended to the ticket timeline."
+      });
     } catch (error: any) {
       console.error("Error creating comment:", error);
-      toast.error(error.response?.data?.message || "Failed to send message.");
+      sileo.error({
+        title: "Dispatch Failure",
+        description: error.response?.data?.message || "Failed to transmit message."
+      });
     } finally {
       setIsSubmitting(false);
     }
@@ -97,12 +105,16 @@ export default function UserTicket({ ticket: initialTicket, messages }: Props) {
 
       const updatedTicket: Ticket = response.data;
       setTicket(updatedTicket);
-      toast.success(
-        `Ticket marked as ${updatedTicket.status === "Resolved" ? "Resolved" : "Unresolved"}!`
-      );
+      sileo.success({
+        title: "Status Synchronized",
+        description: `Ticket protocol updated to: ${updatedTicket.status}`
+      });
     } catch (error: any) {
       console.error("Error changing ticket status:", error);
-      toast.error(error.response?.data?.message || "Failed to update ticket status.");
+      sileo.error({
+        title: "Update Failure",
+        description: error.response?.data?.message || "Failed to synchronize ticket status."
+      });
     } finally {
       setIsUpdatingStatus(false);
     }
@@ -292,9 +304,6 @@ export default function UserTicket({ ticket: initialTicket, messages }: Props) {
             </Button>
           </motion.form>
         </motion.div>
-
-        {/* Toast Notifications */}
-        <ToastContainer position="top-right" autoClose={3000} hideProgressBar />
       </div>
     </>
   );

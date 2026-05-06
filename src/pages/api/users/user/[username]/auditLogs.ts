@@ -3,7 +3,7 @@
 import { NextApiRequest, NextApiResponse } from "next";
 import { prisma } from "@/lib/prisma";
 import { getServerSession } from "next-auth/next";
-import { authOptions } from "../../../auth/[...nextauth]";
+import { authOptions } from "@/lib/auth-config";
 
 const ALLOWED_ROLES = ["HR", "ADMIN"];
 

@@ -2,8 +2,7 @@
 
 import type { NextApiRequest, NextApiResponse } from "next";
 import { prisma } from "@/lib/prisma";
-import { getServerSession } from "next-auth/next";
-import { authOptions } from "../auth/[...nextauth]";
+import { getProxyUser } from "@/lib/auth";
 import sendDeleteEmail from "@/lib/sendDeleteEmail";
 
 export default async function handle(
@@ -11,8 +10,8 @@ export default async function handle(
   res: NextApiResponse
 ) {
   // 1) Auth check
-  const session = await getServerSession(req, res, authOptions);
-  if (!session || session.user.role !== "ADMIN") {
+  const user = await getProxyUser(req);
+  if (!user || (user.role !== "ADMIN" && user.role !== "HR")) {
     return res.status(401).json({ message: "Unauthorized" });
   }
 
@@ -21,10 +20,16 @@ export default async function handle(
     return res.status(405).json({ message: "Method Not Allowed" });
   }
 
-  // 3) Validate input
+  // 3) Validate input & No self harm check
   const { username } = req.body;
   if (typeof username !== "string" || !username.trim()) {
     return res.status(400).json({ message: "username is required" });
+  }
+
+  if (user.username === username) {
+    return res.status(403).json({ 
+      message: "Self-deletion is prohibited by protocol. An administrator cannot purge their own identity." 
+    });
   }
 
   try {

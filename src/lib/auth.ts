@@ -130,6 +130,61 @@ export async function resetUserPassword(username: string, newPassword: string) {
   }
 }
 
+import { getToken } from 'next-auth/jwt';
+
+/**
+ * Retrieves user metadata.
+ * This is faster than getServerSession as it reads from the JWT token.
+ * It also falls back to proxy-injected headers for legacy compatibility.
+ * @param req The incoming request.
+ */
+export async function getProxyUser(req: any) {
+  // 1. Try reading directly from JWT (Most reliable in Node.js runtime)
+  try {
+    const token = await getToken({ req, secret: process.env.NEXTAUTH_SECRET });
+    if (token) {
+      return {
+        id: (token.sub || token.id || "") as string,
+        username: token.username as string,
+        role: token.role as string,
+      };
+    }
+  } catch (error) {
+    console.error("Error getting token in getProxyUser:", error);
+  }
+
+  // 2. Fallback: Try reading from Headers (Injected by Proxy)
+  let userId = req.headers["x-ems-user-id"];
+  let username = req.headers["x-ems-user-username"];
+  let role = req.headers["x-ems-user-role"];
+
+  // 3. Fallback: Try reading from Cookie (Injected by Proxy)
+  if (!userId) {
+    try {
+      const cookies = req.headers.cookie;
+      if (cookies) {
+        const match = cookies.match(/ems-proxy-data=([^;]+)/);
+        if (match) {
+          const data = JSON.parse(decodeURIComponent(match[1]));
+          userId = data.id;
+          username = data.username;
+          role = data.role;
+        }
+      }
+    } catch (e) {
+      // Ignore parsing errors
+    }
+  }
+
+  if (!userId) return null;
+
+  return {
+    id: userId,
+    username: username,
+    role: role,
+  };
+}
+
 /**
  * Hashes a password using bcrypt.
  * @param password The plain text password.

@@ -1,37 +1,32 @@
-// components/Attendance.tsx
+// src/components/Attendance.tsx
 'use client'
 
 import React, { useState, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent } from '@/components/ui/card'
-import { Alert, AlertDescription } from '@/components/ui/alert'
-import { Skeleton } from '@/components/ui/skeleton'
-import { CheckCircle2, XCircle, Clock, UserCircle2 } from 'lucide-react'
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
+import { Icon } from '@iconify/react'
 import { useAttendanceMarking } from '@/hooks/useAttendanceMarking'
-
-// This matches your DB schema or your final type:
 import { Attendance } from '@prisma/client'
+import { cn } from '@/lib/utils'
+import { format } from 'date-fns'
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 
 interface MobileAttendanceMarkingProps {
   username?: string
-  todayRecord?: Attendance | null  // from getServerSideProps
   onAttendanceMarked: () => void
 }
 
 export function MobileAttendanceMarking({
   username,
-  todayRecord,
   onAttendanceMarked,
 }: MobileAttendanceMarkingProps) {
-  // We pass the record to the hook. Also ensure we do (todayRecord ?? null)
   const {
     markAttendance,
+    resetAttendance,
     loading,
-    error,
-    success,
     attendanceStatus,
-  } = useAttendanceMarking(username ?? '', todayRecord ?? null, onAttendanceMarked)
+  } = useAttendanceMarking(username ?? '', onAttendanceMarked)
 
   const [currentTime, setCurrentTime] = useState(new Date())
 
@@ -40,176 +35,158 @@ export function MobileAttendanceMarking({
     return () => clearInterval(timer)
   }, [])
 
-  const handleAttendance = (action: 'checkin' | 'checkout') => () =>
-    markAttendance(action)
+  const handleAttendance = (action: 'checkin' | 'checkout') => () => markAttendance(action)
 
-  if (!username) {
-    return (
-      <Card className="w-full bg-zinc-800 text-zinc-200 border-zinc-700 shadow-lg">
-        <CardContent className="p-4 space-y-2">
-          <h2 className="text-xl font-medium">Attendance Portal</h2>
-          <p className="text-sm text-zinc-400">Please sign in to continue</p>
-        </CardContent>
-      </Card>
-    )
-  }
-
-  const getStatusColor = () => {
-    if (attendanceStatus.checkedOut) return 'text-blue-400'
-    if (attendanceStatus.checkedIn) return 'text-emerald-400'
-    return 'text-zinc-400'
-  }
+  if (!username) return null;
 
   return (
-    <Card className="w-full bg-zinc-800 border-zinc-700 shadow-lg">
-      <CardContent className="p-4 space-y-4">
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5 }}
-          className="space-y-4"
-        >
-          {/* Header Section */}
-          <div className="flex items-center justify-between">
-            <div>
-              <h2 className="text-lg font-semibold text-zinc-100">
-                Attendance Portal
-              </h2>
-              <p className="text-xs text-zinc-400 mt-1">
-                {currentTime.toLocaleDateString()}
-              </p>
-            </div>
-            <div className="h-10 w-10 rounded-full bg-zinc-900 flex items-center justify-center">
-              <UserCircle2 className={`w-5 h-5 ${getStatusColor()}`} />
+    <Card className="rounded-[3rem] border-border bg-card/40 backdrop-blur-xl shadow-2xl overflow-hidden group">
+      <CardHeader className="p-10 pb-6 relative">
+        <div className="flex items-center justify-between relative z-10">
+          <div>
+            <h2 className="text-3xl font-black tracking-tighter leading-none mb-2">Shift Portal</h2>
+            <div className="flex items-center gap-2 text-primary font-black uppercase tracking-[0.2em] text-[0.7rem]">
+              <Icon icon="ph:calendar-bold" />
+              <span>{format(currentTime, "EEEE, MMMM do")}</span>
             </div>
           </div>
-
-          {/* Time Display */}
-          <div className="bg-zinc-700/20 rounded-md p-3 border border-zinc-700 flex justify-between items-center">
-            <div className="flex flex-col text-sm">
-              <span className="text-zinc-300">Current Time</span>
-              <span className="text-lg text-zinc-100 font-light tabular-nums">
-                {currentTime.toLocaleTimeString([], {
-                  hour: '2-digit',
-                  minute: '2-digit',
-                })}
-              </span>
-            </div>
-            <Clock className="w-4 h-4 text-zinc-500" />
+          <motion.div 
+            whileHover={{ rotate: 15 }}
+            className="h-16 w-16 rounded-[2rem] bg-primary/10 flex items-center justify-center text-primary border border-primary/20 shadow-lg shadow-primary/5"
+          >
+            <Icon icon="ph:fingerprint-simple-bold" className="text-4xl" />
+          </motion.div>
+        </div>
+        
+        {/* Decorative elements */}
+        <div className="absolute top-0 right-0 h-40 w-40 bg-primary/5 blur-[60px] rounded-full -translate-y-1/2 translate-x-1/2 pointer-events-none" />
+      </CardHeader>
+      
+      <CardContent className="p-10 pt-0 space-y-8 relative z-10">
+        {/* Digital Clock with enhanced design */}
+        <div className="bg-muted/30 rounded-[2.5rem] p-10 border border-border/50 flex flex-col items-center justify-center text-center relative overflow-hidden group/clock transition-all hover:bg-muted/40">
+          <span className="text-[0.65rem] font-black uppercase tracking-[0.3em] text-muted-foreground/60 mb-2">System Sync Time</span>
+          <div className="flex items-baseline gap-1">
+            <span className="text-5xl font-black tracking-tighter tabular-nums text-foreground group-hover/clock:text-primary transition-colors">
+              {format(currentTime, "HH:mm:ss")}
+            </span>
           </div>
+          <div className="mt-4 flex items-center gap-2 px-4 py-1 rounded-full bg-primary/5 border border-primary/10">
+             <div className="h-1.5 w-1.5 rounded-full bg-primary animate-pulse" />
+             <span className="text-[0.6rem] font-black uppercase tracking-widest text-primary">Live Connection</span>
+          </div>
+        </div>
 
-          {/* Status Cards */}
-          {!loading && (
-            <div className="grid grid-cols-2 gap-2">
-              <div className="bg-zinc-700/20 rounded-md p-2 border border-zinc-700">
-                <div className="flex items-center justify-between mb-1">
-                  <span className="text-xs text-zinc-400">Check In</span>
-                  {attendanceStatus.checkedIn && (
-                    <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-                  )}
-                </div>
-                <div className="text-base font-light text-zinc-200 tabular-nums">
-                  {attendanceStatus.checkInTime
-                    ? new Date(attendanceStatus.checkInTime).toLocaleTimeString(
-                        [],
-                        {
-                          hour: '2-digit',
-                          minute: '2-digit',
-                        }
-                      )
-                    : '--:--'}
-                </div>
-              </div>
-              <div className="bg-zinc-700/20 rounded-md p-2 border border-zinc-700">
-                <div className="flex items-center justify-between mb-1">
-                  <span className="text-xs text-zinc-400">Check Out</span>
-                  {attendanceStatus.checkedOut && (
-                    <CheckCircle2 className="w-4 h-4 text-blue-400" />
-                  )}
-                </div>
-                <div className="text-base font-light text-zinc-200 tabular-nums">
-                  {attendanceStatus.checkOutTime
-                    ? new Date(attendanceStatus.checkOutTime).toLocaleTimeString(
-                        [],
-                        {
-                          hour: '2-digit',
-                          minute: '2-digit',
-                        }
-                      )
-                    : '--:--'}
-                </div>
-              </div>
+        {/* Status Indicators */}
+        <div className="grid grid-cols-2 gap-6">
+          <motion.div 
+            layout
+            className={cn(
+              "p-6 rounded-[2.5rem] border transition-all duration-500", 
+              attendanceStatus.checkedIn ? "bg-primary/5 border-primary/30 shadow-lg shadow-primary/5" : "bg-muted/20 border-border"
+            )}
+          >
+            <div className="flex items-center justify-between mb-3">
+               <span className="text-[0.6rem] font-black uppercase tracking-[0.2em] text-muted-foreground">Clock In</span>
+               {attendanceStatus.checkedIn && (
+                 <motion.div initial={{ scale: 0 }} animate={{ scale: 1 }}>
+                   <Icon icon="ph:check-circle-fill" className="text-primary text-xl" />
+                 </motion.div>
+               )}
             </div>
-          )}
+            <p className={cn("text-2xl font-black tracking-tight tabular-nums", attendanceStatus.checkedIn ? "text-primary" : "text-muted-foreground")}>
+              {attendanceStatus.checkInTime ? format(new Date(attendanceStatus.checkInTime), "hh:mm a") : "--:--"}
+            </p>
+          </motion.div>
 
-          {/* Action Buttons */}
-          <div className="space-y-2">
+          <motion.div 
+            layout
+            className={cn(
+              "p-6 rounded-[2.5rem] border transition-all duration-500", 
+              attendanceStatus.checkedOut ? "bg-destructive/5 border-destructive/30 shadow-lg shadow-destructive/5" : "bg-muted/20 border-border"
+            )}
+          >
+            <div className="flex items-center justify-between mb-3">
+               <span className="text-[0.6rem] font-black uppercase tracking-[0.2em] text-muted-foreground">Clock Out</span>
+               {attendanceStatus.checkedOut && (
+                 <motion.div initial={{ scale: 0 }} animate={{ scale: 1 }}>
+                   <Icon icon="ph:check-circle-fill" className="text-destructive text-xl" />
+                 </motion.div>
+               )}
+            </div>
+            <p className={cn("text-2xl font-black tracking-tight tabular-nums", attendanceStatus.checkedOut ? "text-destructive" : "text-muted-foreground")}>
+              {attendanceStatus.checkInTime && attendanceStatus.checkOutTime ? format(new Date(attendanceStatus.checkOutTime), "hh:mm a") : "--:--"}
+            </p>
+          </motion.div>
+        </div>
+
+        {/* Actions with enhanced buttons */}
+        <div className="grid gap-4">
+          <Button
+            size="lg"
+            onClick={handleAttendance('checkin')}
+            disabled={loading || attendanceStatus.checkedIn}
+            className={cn(
+              "h-16 rounded-[1.5rem] font-black uppercase tracking-[0.2em] text-[0.7rem] shadow-2xl transition-all duration-300",
+              attendanceStatus.checkedIn ? "bg-muted text-muted-foreground cursor-not-allowed border-none shadow-none" : "bg-primary hover:bg-primary/90 shadow-primary/20 hover:shadow-primary/30"
+            )}
+          >
             {loading ? (
-              <div className="space-y-2">
-                <Skeleton className="h-10 w-full bg-zinc-700/50" />
-                <Skeleton className="h-10 w-full bg-zinc-700/50" />
-              </div>
+              <Icon icon="ph:circle-notch-bold" className="animate-spin text-xl" />
             ) : (
-              <div className="space-y-2">
-                <Button
-                  onClick={handleAttendance('checkin')}
-                  disabled={loading || attendanceStatus.checkedIn}
-                  className={`w-full h-10 text-sm transition-all duration-300 ${
-                    attendanceStatus.checkedIn
-                      ? 'bg-emerald-500/10 text-emerald-400 hover:bg-emerald-600/20'
-                      : 'bg-zinc-900 text-zinc-100 hover:bg-zinc-700'
-                  }`}
-                >
-                  {attendanceStatus.checkedIn ? 'Checked In' : 'Check In'}
-                </Button>
-                <Button
-                  onClick={handleAttendance('checkout')}
-                  disabled={loading || !attendanceStatus.checkedIn || attendanceStatus.checkedOut}
-                  className={`w-full h-10 text-sm transition-all duration-300 ${
-                    attendanceStatus.checkedOut
-                      ? 'bg-blue-500/10 text-blue-400 hover:bg-blue-600/20'
-                      : 'bg-zinc-900 text-zinc-100 hover:bg-zinc-700'
-                  }`}
-                >
-                  {attendanceStatus.checkedOut ? 'Checked Out' : 'Check Out'}
-                </Button>
-              </div>
+              <>
+                <Icon icon="ph:play-fill" className="mr-2 text-lg" />
+                {attendanceStatus.checkedIn ? 'Shift In Progress' : 'Start My Shift'}
+              </>
             )}
-          </div>
+          </Button>
+          
+          <Button
+            size="lg"
+            variant="outline"
+            onClick={handleAttendance('checkout')}
+            disabled={loading || !attendanceStatus.checkedIn || attendanceStatus.checkedOut}
+            className={cn(
+              "h-16 rounded-[1.5rem] font-black uppercase tracking-[0.2em] text-[0.7rem] border-2 transition-all duration-300",
+              !attendanceStatus.checkedIn || attendanceStatus.checkedOut ? "opacity-50" : "hover:bg-destructive hover:text-white hover:border-destructive"
+            )}
+          >
+            {loading ? (
+              <Icon icon="ph:circle-notch-bold" className="animate-spin text-xl" />
+            ) : (
+              <>
+                <Icon icon="ph:stop-fill" className="mr-2 text-lg" />
+                {attendanceStatus.checkedOut ? 'Shift Completed' : 'End My Shift'}
+              </>
+            )}
+          </Button>
+        </div>
 
-          {/* Alerts */}
-          <AnimatePresence>
-            {(error || success) && (
-              <motion.div
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -20 }}
-                transition={{ duration: 0.3 }}
-                className="mt-2"
-              >
-                <Alert
-                  variant={error ? 'destructive' : 'default'}
-                  className={`border ${
-                    error
-                      ? 'bg-red-500/10 border-red-500/20'
-                      : 'bg-emerald-500/10 border-emerald-500/20'
-                  }`}
-                >
-                  {error ? (
-                    <XCircle className="h-4 w-4 text-red-400" />
-                  ) : (
-                    <CheckCircle2 className="h-4 w-4 text-emerald-400" />
-                  )}
-                  <AlertDescription
-                    className={error ? 'text-red-400' : 'text-emerald-400'}
-                  >
-                    {error || success}
-                  </AlertDescription>
-                </Alert>
-              </motion.div>
-            )}
-          </AnimatePresence>
-        </motion.div>
+        {/* Debug / Test Section */}
+        <div className="pt-4 border-t border-border/50">
+           <TooltipProvider>
+              <Tooltip>
+                 <TooltipTrigger asChild>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={resetAttendance}
+                      disabled={loading}
+                      className="w-full h-10 rounded-xl text-[0.6rem] font-black uppercase tracking-widest text-muted-foreground/40 hover:text-primary hover:bg-primary/5 transition-all"
+                    >
+                       <Icon icon="ph:bug-bold" className="mr-2 text-sm" />
+                       Reset Session Artifacts (UAT)
+                    </Button>
+                 </TooltipTrigger>
+                 <TooltipContent className="bg-primary text-white border-none rounded-xl p-4 shadow-2xl">
+                    <p className="text-[0.65rem] font-black uppercase tracking-widest leading-relaxed max-w-[200px]">
+                       [DEBUG MODE] Purges today's attendance data to allow iterative protocol testing.
+                    </p>
+                 </TooltipContent>
+              </Tooltip>
+           </TooltipProvider>
+        </div>
+
       </CardContent>
     </Card>
   )

@@ -2,8 +2,7 @@
 
 import { NextApiRequest, NextApiResponse } from "next";
 import { prisma } from "@/lib/prisma";
-import { getServerSession } from "next-auth/next";
-import { authOptions } from "../auth/[...nextauth]";
+import { getProxyUser } from "@/lib/auth";
 
 export default async function revertChange(req: NextApiRequest, res: NextApiResponse) {
   try {
@@ -11,8 +10,8 @@ export default async function revertChange(req: NextApiRequest, res: NextApiResp
       return res.status(405).json({ message: "Method Not Allowed" });
     }
 
-    const session = await getServerSession(req, res, authOptions);
-    if (!session || !session.user || session.user.role !== "ADMIN") {
+    const user = await getProxyUser(req);
+    if (!user || user.role !== "ADMIN") {
       return res.status(401).json({ message: "Unauthorized" });
     }
 
@@ -51,7 +50,7 @@ export default async function revertChange(req: NextApiRequest, res: NextApiResp
         qualifications: true,
         experiences: true,
         certifications: true,
-        employeeDocuments: true,
+        mediaArtifacts: true,
         emergencyContacts: true,
       },
     });
@@ -125,7 +124,7 @@ export default async function revertChange(req: NextApiRequest, res: NextApiResp
           await revertExperiences(targetUsername, oldValue);
         } else if (fieldName === "certifications") {
           await revertCertifications(targetUsername, oldValue);
-        } else if (fieldName === "employeeDocuments") {
+        } else if (fieldName === "mediaArtifacts") {
           await revertDocuments(targetUsername, oldValue);
         } else if (fieldName === "emergencyContacts") {
           await revertEmergencyContacts(targetUsername, oldValue);
@@ -146,7 +145,7 @@ export default async function revertChange(req: NextApiRequest, res: NextApiResp
     await prisma.auditLog.create({
       data: {
         action: "REVERT_CHANGES",
-        performedBy: session.user.username,
+        performedBy: user.username,
         targetUsername,
         userUsername: targetUsername,
         details: JSON.stringify(revertedChanges, null, 2),
@@ -251,9 +250,9 @@ async function revertCertifications(username: string, oldArray: any[]) {
 }
 
 async function revertDocuments(username: string, oldArray: any[]) {
-  await prisma.employeeDocument.deleteMany({ where: { userUsername: username } });
+  await prisma.mediaArtifact.deleteMany({ where: { userUsername: username } });
   if (oldArray.length > 0) {
-    await prisma.employeeDocument.createMany({
+    await prisma.mediaArtifact.createMany({
       data: oldArray.map((doc) => ({
         ...doc,
         userUsername: username,

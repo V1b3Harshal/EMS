@@ -3,8 +3,7 @@
 import type { NextApiRequest, NextApiResponse } from "next";
 import bcrypt from "bcryptjs";
 import crypto from "crypto";
-import { getServerSession } from "next-auth/next";
-import { authOptions } from "../auth/[...nextauth]";
+import { getProxyUser } from "@/lib/auth";
 import {
   Department,
   Position,
@@ -64,6 +63,7 @@ function buildChangesDiff(oldUser: FullUser, newUser: FullUser) {
     "position",
     "nationality",
     "profileImageUrl",
+    "avatarImageUrl",
   ];
 
   for (const key of topLevelFields) {
@@ -148,8 +148,8 @@ export default async function handle(req: NextApiRequest, res: NextApiResponse) 
   }
 
   try {
-    const session = await getServerSession(req, res, authOptions);
-    if (!session?.user || !ALLOWED_ROLES.includes(session.user.role as string)) {
+    const user = await getProxyUser(req);
+    if (!user || !ALLOWED_ROLES.includes(user.role as string)) {
       return res.status(401).json({ message: "Unauthorized" });
     }
 
@@ -265,6 +265,7 @@ export default async function handle(req: NextApiRequest, res: NextApiResponse) 
       employmentType: employmentType || null,
       workLocation: workLocation || null,
       profileImageUrl: profileImageUrl || null,
+      avatarImageUrl: profileImageUrl || null,
       nationality: nationality || null,
     };
 
@@ -293,9 +294,13 @@ export default async function handle(req: NextApiRequest, res: NextApiResponse) 
     }
 
     // Convert date strings
-    if (dob) dataToUpdate.dob = new Date(dob);
-    if (joiningDate !== undefined && joiningDate !== null) {
+    if (dob && dob.trim()) {
+      dataToUpdate.dob = new Date(dob);
+    }
+    if (joiningDate && typeof joiningDate === "string" && joiningDate.trim()) {
       dataToUpdate.joiningDate = new Date(joiningDate);
+    } else if (joiningDate === null) {
+      dataToUpdate.joiningDate = null;
     }
 
     // Addresses
@@ -488,7 +493,7 @@ export default async function handle(req: NextApiRequest, res: NextApiResponse) 
     const auditLog = await prisma.auditLog.create({
       data: {
         action: "UPDATE_USER",
-        performedBy: session.user.username,
+        performedBy: user.username,
         targetUsername: username,
         userUsername: username,
         details: JSON.stringify(changedFields, null, 2),
@@ -497,7 +502,7 @@ export default async function handle(req: NextApiRequest, res: NextApiResponse) 
 
     // Notification
     await createNotification({
-      message: `User "${username}" was updated by ${session.user.username}`,
+      message: `User "${username}" was updated by ${user.username}`,
       roleTargets: ["ADMIN"],
       targetUrl: `/activity?highlightLog=${auditLog.id}`,
     });

@@ -1,1029 +1,401 @@
 // src/components/EditUserTabs/GeneralInfo.tsx
 "use client";
 
-import React, { useState, useEffect } from "react";
-import { Input } from "@/components/ui/input";
+import React, { useState } from "react";
+import { Icon } from "@iconify/react";
+import { useFormContext, Controller, useWatch, useFieldArray } from "react-hook-form";
+import { OnboardingData } from "@/utils/onboarding-schema";
+import { cn } from "@/lib/utils";
+import { sileo } from "sileo";
+import { motion, AnimatePresence } from "framer-motion";
 import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
+
 import {
-  Card,
-  CardHeader,
-  CardTitle,
-  CardContent,
-} from "@/components/ui/card";
-import { Camera, History, ChevronDown, ChevronRight } from "lucide-react";
-import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from "@/components/ui/collapsible";
-import { Modal } from "@/components/ui/modal";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from "@/components/ui/dialog";
+import { FusionInput } from "@/components/forms/fusion/FusionInput";
+import { FusionSelect } from "@/components/forms/fusion/FusionSelect";
+import { FusionSectionHeader } from "@/components/forms/fusion/FusionSectionHeader";
 
-// ----------- Types -----------
-
-export interface Address {
-  flat: string;
-  street: string;
-  landmark: string;
-  city: string;
-  district: string;
-  state: string;
-  pin: string;
-}
-
-export interface EmergencyContact {
-  name: string;
-  relationship: string;
-  phoneNumber: string;
-  email: string;
-}
-
-export interface PersonalInfoData {
-  firstName: string;
-  middleName?: string;
-  lastName: string;
-  email: string;
-  phoneNumber?: string;
-  dob?: string;
-  nationality?: string;
-  gender?: string;
-  bloodGroup?: string;
-  residentialAddress: Address;
-  permanentAddress: Address;
-  sameAsResidential?: boolean;
-  profileImageUrl?: string;
-  emergencyContacts: EmergencyContact[];
-  resetPassword?: boolean;
-}
-
-export interface ChangeHistoryEntry {
-  old: any;
-  new: any;
-  datePerformed: string;
-  performedBy: string;
-}
-
-// For pagination in history
-const ITEMS_PER_PAGE = 5;
-
-// Simple email check
-function isValidEmail(email: string) {
-  const pattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-  return pattern.test(email);
-}
-
-// Safely display changes
-function formatValue(val: any): string {
-  if (val == null) return "N/A";
-  if (typeof val === "object") {
-    return JSON.stringify(val);
-  }
-  return String(val);
-}
-
-// ---------- Subcomponent: HistorySection ----------
-function HistorySection({
-  field,
-  historyList,
-  totalCount,
-  currentPage,
-  onPageChange,
-  customLabel,
-}: {
-  field: string;
-  historyList: ChangeHistoryEntry[];
-  totalCount: number;
-  currentPage: number;
-  onPageChange: (field: string, dir: "prev" | "next") => void;
-  customLabel?: string;
-}) {
-  const maxPage = Math.ceil(totalCount / ITEMS_PER_PAGE);
-
-  return (
-    <div className="mt-2 p-4 bg-white/70 border border-gray-200 rounded-md space-y-2 text-red-900">
-      <h4 className="text-sm font-semibold flex items-center space-x-1">
-        <History className="w-4 h-4 text-blue-500" />
-        <span>
-          {customLabel ? `${customLabel} Change History` : "Change History"}
-        </span>
-      </h4>
-      <ul className="space-y-2">
-        {historyList.map((entry, idx) => (
-          <li key={idx} className="flex items-start">
-            <History className="w-4 h-4 text-blue-500 mr-3" />
-            <div>
-              <p className="text-sm">
-                <strong>{entry.performedBy}</strong> changed{" "}
-                <strong>{customLabel || field}</strong> on{" "}
-                {new Date(entry.datePerformed).toLocaleString()}
-              </p>
-              <p className="text-sm">From: {formatValue(entry.old)}</p>
-              <p className="text-sm">To: {formatValue(entry.new)}</p>
-            </div>
-          </li>
-        ))}
-      </ul>
-
-      {totalCount > ITEMS_PER_PAGE && (
-        <div className="flex justify-between pt-2">
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={currentPage === 1}
-            onClick={() => onPageChange(field, "prev")}
-          >
-            Previous
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={currentPage === maxPage}
-            onClick={() => onPageChange(field, "next")}
-          >
-            Next
-          </Button>
-        </div>
-      )}
-    </div>
-  );
-}
-
-// ---------- Main Component ----------
 interface PersonalInfoFormProps {
-  userUsername?: string; // The username from the parent
-  formData: PersonalInfoData;
-  setFormData: React.Dispatch<React.SetStateAction<PersonalInfoData>>;
-  changeHistory: Record<string, ChangeHistoryEntry[]>;
+  userUsername?: string;
   isEditMode: boolean;
 }
 
 export default function PersonalInfoForm({
   userUsername,
-  formData,
-  setFormData,
-  changeHistory,
   isEditMode,
 }: PersonalInfoFormProps) {
-  // Profile image preview & modal
-  const [profilePreview, setProfilePreview] = useState<string | null>(
-    formData.profileImageUrl || null
-  );
-  const [isModalOpen, setModalOpen] = useState(false);
+  const { register, watch, setValue, control, formState: { errors } } = useFormContext<OnboardingData>();
+  const [syncing, setSyncing] = useState(false);
+  const [profilePreview, setProfilePreview] = useState<string | null>(null);
 
-  // Sync local preview whenever `formData.profileImageUrl` changes
-  useEffect(() => {
-    setProfilePreview(formData.profileImageUrl || null);
-  }, [formData.profileImageUrl]);
+  const { fields: emergencyFields, append, remove } = useFieldArray({
+    control,
+    name: "emergencyContacts"
+  });
 
-  // Validation errors
-  const [errors, setErrors] = useState<Record<string, string>>({});
-
-  // Collapsible states
-  const [isResidentialOpen, setResidentialOpen] = useState(false);
-  const [isPermanentOpen, setPermanentOpen] = useState(false);
-  const [isContactsOpen, setContactsOpen] = useState(false);
-
-  // History toggles/pagination
-  const [openFields, setOpenFields] = useState<Record<string, boolean>>({});
-  const [pagination, setPagination] = useState<Record<string, number>>({});
-
-  function validate() {
-    const newErr: Record<string, string> = {};
-
-    if (!formData.firstName.trim()) {
-      newErr.firstName = "First name is required.";
-    }
-    if (!formData.lastName.trim()) {
-      newErr.lastName = "Last name is required.";
-    }
-    if (!formData.email.trim()) {
-      newErr.email = "Email is required.";
-    } else if (!isValidEmail(formData.email)) {
-      newErr.email = "Please enter a valid email.";
-    }
-
-    setErrors(newErr);
-    return Object.keys(newErr).length === 0;
-  }
-
-  // History logic
-  const getFieldHistory = (fld: string) => changeHistory[fld] || [];
-  function toggleFieldHistory(fld: string) {
-    setOpenFields((prev) => ({ ...prev, [fld]: !prev[fld] }));
-  }
-  function handlePageChange(fld: string, dir: "prev" | "next") {
-    setPagination((prev) => {
-      const cur = prev[fld] || 1;
-      const max = Math.ceil(getFieldHistory(fld).length / ITEMS_PER_PAGE);
-      let newVal = cur;
-      if (dir === "prev" && cur > 1) newVal -= 1;
-      if (dir === "next" && cur < max) newVal += 1;
-      return { ...prev, [fld]: newVal };
-    });
-  }
-  function getPaginatedHistory(fld: string) {
-    const h = getFieldHistory(fld);
-    const p = pagination[fld] || 1;
-    return h.slice((p - 1) * ITEMS_PER_PAGE, p * ITEMS_PER_PAGE);
-  }
-  function renderHistoryIcon(fld: string) {
-    if (getFieldHistory(fld).length > 0) {
-      return (
-        <button
-          type="button"
-          className="ml-2 text-gray-500 hover:text-gray-700"
-          onClick={() => toggleFieldHistory(fld)}
-        >
-          <History className="w-5 h-5" />
-        </button>
-      );
-    }
-    return null;
-  }
-
-  // Address helpers
-  function updateAddress(
-    which: "residentialAddress" | "permanentAddress",
-    field: keyof Address,
-    value: string
-  ) {
-    if (field === "pin") {
-      value = value.replace(/\D/g, "").slice(0, 6);
-    }
-    setFormData((prev) => ({
-      ...prev,
-      [which]: {
-        ...prev[which],
-        [field]: value,
-      },
-    }));
-  }
-  function handleSameAsResidential(checked: boolean) {
-    setFormData((prev) => {
-      const updated = { ...prev, sameAsResidential: checked };
-      if (checked) {
-        updated.permanentAddress = { ...prev.residentialAddress };
-      }
-      return updated;
-    });
-  }
-
-  useEffect(() => {
-    if (formData.sameAsResidential) {
-      setFormData((prev) => ({
-        ...prev,
-        permanentAddress: { ...prev.residentialAddress },
-      }));
-    }
-  }, [formData.sameAsResidential, formData.residentialAddress, setFormData]);
-
-  // Emergency contacts
-  function handleEmergencyContactChange(
-    idx: number,
-    field: keyof EmergencyContact,
-    value: string
-  ) {
-    if (field === "phoneNumber") {
-      value = value.replace(/\D/g, "").slice(0, 10);
-    }
-    const updated = [...formData.emergencyContacts];
-    updated[idx] = { ...updated[idx], [field]: value };
-    setFormData((prev) => ({ ...prev, emergencyContacts: updated }));
-  }
-  function addEmergencyContact() {
-    setFormData((prev) => ({
-      ...prev,
-      emergencyContacts: [
-        ...prev.emergencyContacts,
-        { name: "", relationship: "", phoneNumber: "", email: "" },
-      ],
-    }));
-    setContactsOpen(true);
-  }
-  function removeEmergencyContact(idx: number) {
-    const updated = formData.emergencyContacts.filter((_, i) => i !== idx);
-    setFormData((prev) => ({ ...prev, emergencyContacts: updated }));
-  }
-
-  // -------------- Image Upload --------------
-  async function handleImageUpload(file: File) {
+  const handleProfileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
     if (!file) return;
-    if (!userUsername) {
-      console.error("No username provided to PersonalInfoForm!");
-      return;
+
+    // High-Fidelity Preview
+    const previewUrl = URL.createObjectURL(file);
+    setProfilePreview(previewUrl);
+
+    if (isEditMode && userUsername) {
+      setSyncing(true);
+      const formData = new FormData();
+      formData.append("file", file);
+      formData.append("type", "PROFILE_PHOTO");
+      formData.append("username", userUsername);
+
+      try {
+        const res = await fetch("/api/registry/sync", {
+          method: "POST",
+          body: formData,
+        });
+
+        if (!res.ok) throw new Error("Identity synchronization failure");
+        const data = await res.json();
+
+        setValue("profileImageUrl", data.url, { shouldDirty: true });
+        sileo.success({ title: "Identity Synchronized", description: "Profile artifact has been committed to the registry." });
+      } catch (err: any) {
+        sileo.error({ title: "Synchronization Error", description: err.message });
+      } finally {
+        setSyncing(false);
+      }
+    } else {
+      setValue("profileImageUrl", previewUrl, { shouldDirty: true });
     }
+  };
 
+  const sameAsResidential = useWatch({ control, name: "sameAsResidential" });
+  const permanentAddress = useWatch({ control, name: "permanentAddress" });
+
+  const [securityModal, setSecurityModal] = useState<{ type: "RESET_PASSWORD" | "UPDATE_EMAIL" | null }>({ type: null });
+  const [newEmailValue, setNewEmailValue] = useState("");
+  const [isSecuritySyncing, setIsSecuritySyncing] = useState(false);
+
+  const handleSecurityAction = async () => {
+    if (!securityModal.type || !userUsername) return;
+    
+    setIsSecuritySyncing(true);
     try {
-      const fd = new FormData();
-      // The field name below must match your upload endpoint's expected field name ("image")
-      fd.append("image", file);
-
-      const res = await fetch(`/api/users/employee-photos/${userUsername}`, {
-        method: "PUT",
-        body: fd,
+      const res = await fetch("/api/users/securityUpdate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          type: securityModal.type,
+          username: userUsername,
+          newEmail: securityModal.type === "UPDATE_EMAIL" ? newEmailValue : undefined,
+        }),
       });
 
       if (!res.ok) {
-        throw new Error("Upload to Cloudinary failed");
+        const err = await res.json();
+        throw new Error(err.message || "Security protocol synchronization failure");
       }
 
-      const text = await res.text();
-      console.log('Raw response:', text);
-      const data = JSON.parse(text);
-      console.log("New profile image URL:", data.profileImageUrl);
+      sileo.success({ 
+        title: "Security Artifact Dispatched", 
+        description: securityModal.type === "RESET_PASSWORD" 
+          ? "A new security key has been dispatched to the current registry email."
+          : "Registry email updated and new credentials dispatched to the new artifact."
+      });
 
-      setFormData((prev) => ({ ...prev, profileImageUrl: data.profileImageUrl }));
-      setProfilePreview(data.profileImageUrl);
-    } catch (error) {
-      console.error("Image upload error:", error);
+      if (securityModal.type === "UPDATE_EMAIL") {
+        setValue("email", newEmailValue);
+      }
+      
+      setSecurityModal({ type: null });
+      setNewEmailValue("");
+    } catch (err: any) {
+      sileo.error({ title: "Security protocol error", description: err.message });
+    } finally {
+      setIsSecuritySyncing(false);
     }
-  }
+  };
 
-  function onProfileImageChange(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (file) {
-      // Show local preview while uploading...
-      setProfilePreview(URL.createObjectURL(file));
-      handleImageUpload(file);
+  React.useEffect(() => {
+    if (sameAsResidential && isEditMode && permanentAddress) {
+      setValue("residentialAddress", permanentAddress, { shouldValidate: true, shouldDirty: true });
     }
-  }
+  }, [sameAsResidential, permanentAddress, setValue, isEditMode]);
 
-  // Reset password select handler
-  function handleResetPassword(val: string) {
-    setFormData((prev) => ({
-      ...prev,
-      resetPassword: val === "true",
-    }));
-  }
+  const handleAddressSync = (checked: boolean) => {
+    if (isEditMode) setValue("sameAsResidential", checked);
+  };
 
   return (
-    <div className="space-y-6 text-gray-900">
-      {/* Profile & Basic Info */}
-      <Card className="shadow-[0_10px_30px_rgba(0,0,0,0.15)] bg-gradient-to-br from-white/70 to-white/40 backdrop-blur-md border border-gray-200 rounded-xl">
-        <CardHeader>
-          <CardTitle className="text-black">Profile & Basic Information</CardTitle>
-        </CardHeader>
-        <CardContent className="p-6 space-y-6">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {/* Profile Image */}
-            <div className="p-4 rounded-lg shadow-sm bg-white/60 flex flex-col items-center">
-              <Label className="mb-2 font-semibold">Profile Image</Label>
-              <div className="relative w-60 h-60 overflow-hidden border-2 border-blue-200 bg-gray-100 flex items-center justify-center group rounded-md">
-                {profilePreview ? (
-                  <img
-                    src={profilePreview}
-                    alt="Profile Preview"
-                    className="object-cover w-full h-full cursor-pointer transition-transform duration-300 group-hover:scale-110"
-                    onClick={() => isEditMode && setModalOpen(true)}
-                  />
-                ) : (
-                  <svg
-                    className="w-16 h-16 text-gray-400"
-                    fill="currentColor"
-                    viewBox="0 0 24 24"
-                  >
-                    <path d="M12 12a5 5 0 100-10 5 5 0 000 10zm0 2c-3.33 0-9 1.67-9 5v1h18v-1c0-3.33-5.67-5-9-5z" />
-                  </svg>
-                )}
-                {isEditMode && (
-                  <>
-                    <label
-                      htmlFor="profileImage"
-                      className="absolute bottom-1 right-1 bg-blue-600/80 p-1 rounded-full cursor-pointer hover:bg-blue-700 transition-colors"
-                    >
-                      <Camera size={16} className="text-white" />
-                    </label>
-                    <input
-                      id="profileImage"
-                      type="file"
-                      accept="image/*"
-                      disabled={!isEditMode}
-                      onChange={onProfileImageChange}
-                      className="hidden"
-                    />
-                  </>
-                )}
-              </div>
+    <div className="space-y-12">
+      {/* Identity Profile Section */}
+      <div className="flex flex-col md:flex-row items-center gap-10 pb-10 border-b border-border">
+        <div className="relative group">
+          <div className="h-32 w-32 rounded-[2rem] bg-muted border border-border overflow-hidden shadow-inner flex items-center justify-center transition-all duration-500 group-hover:shadow-md">
+            {watch("profileImageUrl") || profilePreview ? (
+              <img src={watch("profileImageUrl") || profilePreview!} alt="Profile" className="h-full w-full object-cover" />
+            ) : (
+              <Icon icon="ph:user-bold" className="text-4xl text-muted-foreground/40" />
+            )}
 
-              {isModalOpen && (
-                <Modal onClose={() => setModalOpen(false)}>
-                  {profilePreview && (
-                    <img
-                      src={profilePreview}
-                      alt="Enlarged Profile"
-                      className="max-w-full max-h-full"
-                    />
-                  )}
-                </Modal>
-              )}
-            </div>
-
-            {/* Basic Fields */}
-            <div className="p-4 rounded-lg shadow-sm bg-white/60 space-y-4">
-              {/* First Name */}
-              <div>
-                <Label htmlFor="firstName" className="font-semibold text-black">
-                  First Name <span className="text-red-500">*</span>
-                </Label>
-                <div className="flex items-center">
-                  <Input
-                    id="firstName"
-                    value={formData.firstName}
-                    onChange={(e) =>
-                      setFormData((prev) => ({ ...prev, firstName: e.target.value }))
-                    }
-                    disabled={!isEditMode}
-                  />
-                  {renderHistoryIcon("firstName")}
-                </div>
-                {/* Conditionally render history details */}
-                {openFields["firstName"] && (
-                  <HistorySection
-                    field="firstName"
-                    historyList={getFieldHistory("firstName")}
-                    totalCount={getFieldHistory("firstName").length}
-                    currentPage={pagination["firstName"] || 1}
-                    onPageChange={handlePageChange}
-                  />
-                )}
-                {errors.firstName && (
-                  <p className="text-red-500 text-sm">{errors.firstName}</p>
-                )}
-              </div>
-
-              {/* Middle Name */}
-              <div>
-                <Label htmlFor="middleName" className="font-semibold text-black">
-                  Middle Name
-                </Label>
-                <div className="flex items-center">
-                  <Input
-                    id="middleName"
-                    value={formData.middleName || ""}
-                    onChange={(e) =>
-                      setFormData((prev) => ({ ...prev, middleName: e.target.value }))
-                    }
-                    disabled={!isEditMode}
-                  />
-                  {renderHistoryIcon("middleName")}
-                </div>
-                {openFields["middleName"] && (
-                  <HistorySection
-                    field="middleName"
-                    historyList={getFieldHistory("middleName")}
-                    totalCount={getFieldHistory("middleName").length}
-                    currentPage={pagination["middleName"] || 1}
-                    onPageChange={handlePageChange}
-                  />
-                )}
-              </div>
-
-              {/* Last Name */}
-              <div>
-                <Label htmlFor="lastName" className="font-semibold text-black">
-                  Last Name <span className="text-red-500">*</span>
-                </Label>
-                <div className="flex items-center">
-                  <Input
-                    id="lastName"
-                    value={formData.lastName}
-                    onChange={(e) =>
-                      setFormData((prev) => ({ ...prev, lastName: e.target.value }))
-                    }
-                    disabled={!isEditMode}
-                  />
-                  {renderHistoryIcon("lastName")}
-                </div>
-                {openFields["lastName"] && (
-                  <HistorySection
-                    field="lastName"
-                    historyList={getFieldHistory("lastName")}
-                    totalCount={getFieldHistory("lastName").length}
-                    currentPage={pagination["lastName"] || 1}
-                    onPageChange={handlePageChange}
-                  />
-                )}
-                {errors.lastName && (
-                  <p className="text-red-500 text-sm">{errors.lastName}</p>
-                )}
-              </div>
-
-              {/* Email */}
-              <div>
-                <Label htmlFor="email" className="font-semibold text-black">
-                  Email <span className="text-red-500">*</span>
-                </Label>
-                <p className="text-xs text-gray-500 mb-1">
-                  Format: user@example.com
-                </p>
-                <div className="flex items-center">
-                  <Input
-                    id="email"
-                    type="email"
-                    value={formData.email}
-                    onChange={(e) =>
-                      setFormData((prev) => ({ ...prev, email: e.target.value }))
-                    }
-                    disabled={!isEditMode}
-                  />
-                  {renderHistoryIcon("email")}
-                </div>
-                {openFields["email"] && (
-                  <HistorySection
-                    field="email"
-                    historyList={getFieldHistory("email")}
-                    totalCount={getFieldHistory("email").length}
-                    currentPage={pagination["email"] || 1}
-                    onPageChange={handlePageChange}
-                  />
-                )}
-                {errors.email && (
-                  <p className="text-red-500 text-sm">{errors.email}</p>
-                )}
-              </div>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Additional Info */}
-      <Card className="shadow-[0_10px_30px_rgba(0,0,0,0.15)] bg-gradient-to-br from-white/70 to-white/40 backdrop-blur-md border border-gray-200 rounded-xl">
-        <CardHeader>
-          <CardTitle className="text-black">Additional Information</CardTitle>
-        </CardHeader>
-        <CardContent className="p-6 space-y-6">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            {/* DOB */}
-            <div>
-              <Label>Date of Birth *</Label>
-              <div className="flex items-center">
-                <Input
-                  type="date"
-                  value={formData.dob ? formData.dob.split("T")[0] : ""}
-                  onChange={(e) =>
-                    setFormData((prev) => ({ ...prev, dob: e.target.value }))
-                  }
-                  disabled={!isEditMode}
-                />
-                {renderHistoryIcon("dob")}
-              </div>
-              {openFields["dob"] && (
-                <HistorySection
-                  field="dob"
-                  historyList={getFieldHistory("dob")}
-                  totalCount={getFieldHistory("dob").length}
-                  currentPage={pagination["dob"] || 1}
-                  onPageChange={handlePageChange}
-                />
-              )}
-            </div>
-
-            {/* Nationality */}
-            <div>
-              <Label>Nationality *</Label>
-              <div className="flex items-center">
-                <Input
-                  value={formData.nationality || ""}
-                  onChange={(e) =>
-                    setFormData((prev) => ({ ...prev, nationality: e.target.value }))
-                  }
-                  disabled={!isEditMode}
-                />
-                {renderHistoryIcon("nationality")}
-              </div>
-              {openFields["nationality"] && (
-                <HistorySection
-                  field="nationality"
-                  historyList={getFieldHistory("nationality")}
-                  totalCount={getFieldHistory("nationality").length}
-                  currentPage={pagination["nationality"] || 1}
-                  onPageChange={handlePageChange}
-                />
-              )}
-            </div>
-
-            {/* Gender */}
-            <div>
-              <Label>Gender *</Label>
-              <Select
-                value={formData.gender || ""}
-                onValueChange={(val) =>
-                  setFormData((prev) => ({ ...prev, gender: val }))
-                }
-                disabled={!isEditMode}
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="Select gender" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="M">Male</SelectItem>
-                  <SelectItem value="F">Female</SelectItem>
-                  <SelectItem value="Other">Other</SelectItem>
-                </SelectContent>
-              </Select>
-              {renderHistoryIcon("gender")}
-              {openFields["gender"] && (
-                <HistorySection
-                  field="gender"
-                  historyList={getFieldHistory("gender")}
-                  totalCount={getFieldHistory("gender").length}
-                  currentPage={pagination["gender"] || 1}
-                  onPageChange={handlePageChange}
-                />
-              )}
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            {/* Blood Group */}
-            <div>
-              <Label>Blood Group *</Label>
-              <Select
-                value={formData.bloodGroup || ""}
-                onValueChange={(val) =>
-                  setFormData((prev) => ({ ...prev, bloodGroup: val }))
-                }
-                disabled={!isEditMode}
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="Select blood group" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="A_POSITIVE">A+</SelectItem>
-                  <SelectItem value="A_NEGATIVE">A-</SelectItem>
-                  <SelectItem value="B_POSITIVE">B+</SelectItem>
-                  <SelectItem value="B_NEGATIVE">B-</SelectItem>
-                  <SelectItem value="AB_POSITIVE">AB+</SelectItem>
-                  <SelectItem value="AB_NEGATIVE">AB-</SelectItem>
-                  <SelectItem value="O_POSITIVE">O+</SelectItem>
-                  <SelectItem value="O_NEGATIVE">O-</SelectItem>
-                  <SelectItem value="UNKNOWN">Unknown</SelectItem>
-                </SelectContent>
-              </Select>
-              {renderHistoryIcon("bloodGroup")}
-              {openFields["bloodGroup"] && (
-                <HistorySection
-                  field="bloodGroup"
-                  historyList={getFieldHistory("bloodGroup")}
-                  totalCount={getFieldHistory("bloodGroup").length}
-                  currentPage={pagination["bloodGroup"] || 1}
-                  onPageChange={handlePageChange}
-                />
-              )}
-            </div>
-
-            {/* Phone Number */}
-            <div>
-              <Label>Phone Number *</Label>
-              <p className="text-xs text-gray-500 mb-1">
-                Must be exactly 10 digits (no dashes/spaces).
-              </p>
-              <div className="flex items-center">
-                <Input
-                  type="tel"
-                  value={formData.phoneNumber || ""}
-                  maxLength={10}
-                  onChange={(e) => {
-                    const val = e.target.value.replace(/\D/g, "").slice(0, 10);
-                    setFormData((prev) => ({ ...prev, phoneNumber: val }));
-                  }}
-                  disabled={!isEditMode}
-                />
-                {renderHistoryIcon("phoneNumber")}
-              </div>
-              {openFields["phoneNumber"] && (
-                <HistorySection
-                  field="phoneNumber"
-                  historyList={getFieldHistory("phoneNumber")}
-                  totalCount={getFieldHistory("phoneNumber").length}
-                  currentPage={pagination["phoneNumber"] || 1}
-                  onPageChange={handlePageChange}
-                />
-              )}
-            </div>
-
-            {/* Reset Password */}
             {isEditMode && (
-              <div className="flex flex-col justify-center">
-                <Label className="mb-1 font-medium">Reset Password</Label>
-                <Select
-                  value={formData.resetPassword ? "true" : "false"}
-                  onValueChange={handleResetPassword}
-                  disabled={!isEditMode}
-                >
-                  <SelectTrigger>
-                    <SelectValue placeholder="Select" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="false">No</SelectItem>
-                    <SelectItem value="true">Yes</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
+              <label className="absolute inset-0 bg-primary/20 backdrop-blur-sm flex items-center justify-center opacity-0 group-hover:opacity-100 cursor-pointer transition-all duration-300 rounded-[2rem]">
+                <input id="pfp-upload-input" type="file" className="hidden" onChange={handleProfileUpload} disabled={syncing} />
+                <Icon icon={syncing ? "ph:spinner-gap-bold" : "ph:camera-bold"} className={cn("text-2xl text-primary-foreground", syncing && "animate-spin")} />
+              </label>
             )}
           </div>
-        </CardContent>
-      </Card>
+          <div className="absolute -bottom-1 -right-1 h-8 w-8 rounded-lg bg-accent text-accent-foreground flex items-center justify-center shadow-md border border-accent/20">
+            <Icon icon="ph:fingerprint-bold" className="text-lg" />
+          </div>
+        </div>
 
-      {/* Address Info */}
-      <Card className="shadow-[0_10px_30px_rgba(0,0,0,0.15)] bg-gradient-to-br from-white/70 to-white/40 backdrop-blur-md border border-gray-200 rounded-xl">
-        <CardHeader>
-          <CardTitle className="text-black">Address Information</CardTitle>
-        </CardHeader>
-        <CardContent className="p-6 space-y-6">
-          {/* Residential Address */}
-          <Collapsible
-            open={isResidentialOpen}
-            onOpenChange={setResidentialOpen}
-          >
-            <div className="flex items-center justify-between">
-              <Label className="font-semibold">
-                Residential Address <span className="text-red-500">*</span>
-              </Label>
-              {renderHistoryIcon("residentialAddress")}
-              <CollapsibleTrigger asChild>
-                <Button variant="ghost" size="sm" className="ml-2">
-                  {isResidentialOpen ? (
-                    <ChevronDown className="w-4 h-4" />
-                  ) : (
-                    <ChevronRight className="w-4 h-4" />
-                  )}
-                </Button>
-              </CollapsibleTrigger>
-            </div>
-            <CollapsibleContent className="mt-2">
-              <p className="text-xs text-gray-500 mb-2">
-                Pin code must be 6 digits (India standard).
-              </p>
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">
-                {["flat", "street", "landmark", "city", "district", "state", "pin"].map(
-                  (fld) => (
-                    <Input
-                      key={fld}
-                      placeholder={fld}
-                      disabled={!isEditMode}
-                      value={formData.residentialAddress[fld as keyof Address] || ""}
-                      onChange={(e) =>
-                        updateAddress(
-                          "residentialAddress",
-                          fld as keyof Address,
-                          e.target.value
-                        )
-                      }
-                    />
-                  )
-                )}
-              </div>
-              {openFields["residentialAddress"] && (
-                <HistorySection
-                  field="residentialAddress"
-                  historyList={getFieldHistory("residentialAddress")}
-                  totalCount={getFieldHistory("residentialAddress").length}
-                  currentPage={pagination["residentialAddress"] || 1}
-                  onPageChange={handlePageChange}
-                  customLabel="Residential Address"
-                />
-              )}
-            </CollapsibleContent>
-          </Collapsible>
+        <div className="space-y-1.5 text-center md:text-left">
+          <h3 className="text-2xl font-black tracking-tight text-foreground leading-none">{watch("firstName") || "Personnel"} {watch("lastName") || "Profile"}</h3>
+          <p className="text-[0.65rem] font-bold text-muted-foreground uppercase tracking-widest flex items-center gap-2 justify-center md:justify-start">
+            <Icon icon="ph:identification-card-bold" className="text-primary text-sm" />
+            ID: {userUsername || "EMS SYSTEM REGISTRY"}
+          </p>
+        </div>
+      </div>
 
-          {/* Permanent Address */}
-          <Collapsible
-            open={isPermanentOpen}
-            onOpenChange={setPermanentOpen}
-          >
-            <div className="flex items-center justify-between">
-              <Label className="font-semibold">
-                Permanent Address <span className="text-red-500">*</span>
-              </Label>
-              {renderHistoryIcon("permanentAddress")}
-              <CollapsibleTrigger asChild>
-                <Button variant="ghost" size="sm" className="ml-2">
-                  {isPermanentOpen ? (
-                    <ChevronDown className="w-4 h-4" />
-                  ) : (
-                    <ChevronRight className="w-4 h-4" />
-                  )}
-                </Button>
-              </CollapsibleTrigger>
-            </div>
-            <CollapsibleContent className="mt-2">
-              <p className="text-xs text-gray-500 mb-2">
-                Pin code must be 6 digits (India standard).
-              </p>
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">
-                {["flat", "street", "landmark", "city", "district", "state", "pin"].map(
-                  (fld) => (
-                    <Input
-                      key={fld}
-                      placeholder={fld}
-                      disabled={!isEditMode || formData.sameAsResidential}
-                      className={
-                        formData.sameAsResidential
-                          ? "bg-gray-200 cursor-not-allowed"
-                          : ""
-                      }
-                      value={formData.permanentAddress[fld as keyof Address] || ""}
-                      onChange={(e) =>
-                        updateAddress(
-                          "permanentAddress",
-                          fld as keyof Address,
-                          e.target.value
-                        )
-                      }
-                    />
-                  )
-                )}
-              </div>
-              {openFields["permanentAddress"] && (
-                <HistorySection
-                  field="permanentAddress"
-                  historyList={getFieldHistory("permanentAddress")}
-                  totalCount={getFieldHistory("permanentAddress").length}
-                  currentPage={pagination["permanentAddress"] || 1}
-                  onPageChange={handlePageChange}
-                  customLabel="Permanent Address"
-                />
-              )}
-              <div className="flex items-center mt-2">
-                <input
-                  type="checkbox"
-                  checked={!!formData.sameAsResidential}
-                  onChange={(e) => handleSameAsResidential(e.target.checked)}
-                  disabled={!isEditMode}
-                  className="form-checkbox h-5 w-5 text-blue-600"
-                />
-                <span className="ml-2 font-medium">Same as Residential</span>
-              </div>
-            </CollapsibleContent>
-          </Collapsible>
-        </CardContent>
-      </Card>
 
-      {/* Emergency Contacts */}
-      <Card className="shadow-[0_10px_30px_rgba(0,0,0,0.15)] bg-gradient-to-br from-white/70 to-white/40 backdrop-blur-md border border-gray-200 rounded-xl">
-        <CardHeader>
-          <CardTitle className="text-black">Emergency Contacts</CardTitle>
-        </CardHeader>
-        <CardContent className="p-6">
-          <Collapsible open={isContactsOpen} onOpenChange={setContactsOpen}>
-            <div className="flex items-center justify-between">
-              {isEditMode ? (
-                <Button
-                  onClick={addEmergencyContact}
-                  className="bg-green-600 hover:bg-green-700 text-white"
-                >
-                  Add Contact
-                </Button>
-              ) : (
-                <span className="font-medium">Contacts List</span>
-              )}
-              <CollapsibleTrigger asChild>
-                <Button variant="ghost" size="sm">
-                  {isContactsOpen ? (
-                    <ChevronDown className="w-4 h-4" />
-                  ) : (
-                    <ChevronRight className="w-4 h-4" />
-                  )}
-                </Button>
-              </CollapsibleTrigger>
-            </div>
-            <CollapsibleContent className="mt-4 space-y-4">
-              {formData.emergencyContacts.length ? (
-                formData.emergencyContacts.map((c, i) => (
-                  <div
-                    key={i}
-                    className="border border-gray-200 rounded-lg p-4 bg-gray-50 relative"
-                  >
-                    {isEditMode && (
-                      <div className="flex justify-end mb-2">
-                        <Button
-                          variant="destructive"
-                          size="sm"
-                          onClick={() => removeEmergencyContact(i)}
-                        >
-                          Remove
-                        </Button>
-                      </div>
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-10">
+        {/* Identity & Security Registry (Left Side) */}
+        <div className="space-y-6">
+          <FusionSectionHeader icon="ph:identification-badge-bold" title="Personnel Registry" description="Primary identification & security artifacts." />
+          
+          <div className="space-y-6">
+            {/* Personnel Artifacts Card (Primary Identity) */}
+            <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="p-6 rounded-[2rem] bg-card border border-border space-y-4 shadow-sm">
+               <p className="text-[0.6rem] font-black uppercase tracking-widest text-muted-foreground/60 ml-2">Personnel Artifacts</p>
+               <div className="grid grid-cols-2 gap-4">
+                  <FusionInput label="First Name" {...register("firstName")} disabled={!isEditMode} error={errors.firstName?.message} required />
+                  <FusionInput label="Last Name" {...register("lastName")} disabled={!isEditMode} error={errors.lastName?.message} required />
+                  <FusionInput label="Phone" {...register("phoneNumber")} disabled={!isEditMode} error={errors.phoneNumber?.message} required />
+                  <Controller
+                    name="gender"
+                    control={control}
+                    render={({ field }) => (
+                      <FusionSelect
+                        label="Gender"
+                        options={["M", "F", "Other"]}
+                        value={field.value || ""}
+                        onValueChange={field.onChange}
+                        disabled={!isEditMode}
+                        error={errors.gender?.message}
+                        required
+                      />
                     )}
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      {/* Name */}
-                      <div>
-                        <Label>Name *</Label>
-                        <div className="flex items-center">
-                          <Input
-                            value={c.name}
-                            onChange={(e) =>
-                              handleEmergencyContactChange(i, "name", e.target.value)
-                            }
-                            disabled={!isEditMode}
-                          />
-                          {renderHistoryIcon(`emergencyContacts.${i}.name`)}
-                        </div>
-                        {openFields[`emergencyContacts.${i}.name`] && (
-                          <HistorySection
-                            field={`emergencyContacts.${i}.name`}
-                            historyList={getFieldHistory(`emergencyContacts.${i}.name`)}
-                            totalCount={getFieldHistory(`emergencyContacts.${i}.name`).length}
-                            currentPage={pagination[`emergencyContacts.${i}.name`] || 1}
-                            onPageChange={handlePageChange}
-                          />
-                        )}
-                      </div>
+                  />
+                  <FusionInput label="Date of Birth" type="date" {...register("dob")} disabled={!isEditMode} error={errors.dob?.message} required />
+                  <FusionInput label="Blood Group" {...register("bloodGroup")} disabled={!isEditMode} placeholder="e.g. O+ve" error={errors.bloodGroup?.message} />
+               </div>
+            </motion.div>
 
-                      {/* Relationship */}
-                      <div>
-                        <Label>Relationship *</Label>
-                        <div className="flex items-center">
-                          <Input
-                            value={c.relationship}
-                            onChange={(e) =>
-                              handleEmergencyContactChange(i, "relationship", e.target.value)
-                            }
-                            disabled={!isEditMode}
-                          />
-                          {renderHistoryIcon(`emergencyContacts.${i}.relationship`)}
-                        </div>
-                        {openFields[`emergencyContacts.${i}.relationship`] && (
-                          <HistorySection
-                            field={`emergencyContacts.${i}.relationship`}
-                            historyList={getFieldHistory(`emergencyContacts.${i}.relationship`)}
-                            totalCount={getFieldHistory(`emergencyContacts.${i}.relationship`).length}
-                            currentPage={pagination[`emergencyContacts.${i}.relationship`] || 1}
-                            onPageChange={handlePageChange}
-                          />
-                        )}
-                      </div>
-
-                      {/* Phone Number */}
-                      <div>
-                        <Label>Phone Number *</Label>
-                        <p className="text-xs text-gray-500 mb-1">Must be 10 digits.</p>
-                        <div className="flex items-center">
-                          <Input
-                            type="tel"
-                            value={c.phoneNumber}
-                            maxLength={10}
-                            onChange={(e) =>
-                              handleEmergencyContactChange(i, "phoneNumber", e.target.value)
-                            }
-                            disabled={!isEditMode}
-                          />
-                          {renderHistoryIcon(`emergencyContacts.${i}.phoneNumber`)}
-                        </div>
-                        {openFields[`emergencyContacts.${i}.phoneNumber`] && (
-                          <HistorySection
-                            field={`emergencyContacts.${i}.phoneNumber`}
-                            historyList={getFieldHistory(`emergencyContacts.${i}.phoneNumber`)}
-                            totalCount={getFieldHistory(`emergencyContacts.${i}.phoneNumber`).length}
-                            currentPage={pagination[`emergencyContacts.${i}.phoneNumber`] || 1}
-                            onPageChange={handlePageChange}
-                          />
-                        )}
-                      </div>
-
-                      {/* Email */}
-                      <div>
-                        <Label>Email *</Label>
-                        <p className="text-xs text-gray-500 mb-1">user@example.com</p>
-                        <div className="flex items-center">
-                          <Input
-                            type="email"
-                            value={c.email}
-                            onChange={(e) =>
-                              handleEmergencyContactChange(i, "email", e.target.value)
-                            }
-                            disabled={!isEditMode}
-                          />
-                          {renderHistoryIcon(`emergencyContacts.${i}.email`)}
-                        </div>
-                        {openFields[`emergencyContacts.${i}.email`] && (
-                          <HistorySection
-                            field={`emergencyContacts.${i}.email`}
-                            historyList={getFieldHistory(`emergencyContacts.${i}.email`)}
-                            totalCount={getFieldHistory(`emergencyContacts.${i}.email`).length}
-                            currentPage={pagination[`emergencyContacts.${i}.email`] || 1}
-                            onPageChange={handlePageChange}
-                          />
-                        )}
-                      </div>
-                    </div>
+            {/* Sovereignty & Security Card (Nationality + Reset Protocols) */}
+            <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="p-6 rounded-[2rem] bg-card border border-border space-y-6 shadow-sm relative overflow-hidden">
+               <p className="text-[0.6rem] font-black uppercase tracking-widest text-muted-foreground/60 ml-2">Sovereignty & Security</p>
+               
+               <div className="space-y-6">
+                  <div className="grid grid-cols-1">
+                     <FusionInput label="Nationality" {...register("nationality")} disabled={!isEditMode} error={errors.nationality?.message} />
                   </div>
-                ))
-              ) : (
-                <p className="text-gray-500">No emergency contacts added yet.</p>
-              )}
-            </CollapsibleContent>
-          </Collapsible>
-        </CardContent>
-      </Card>
+
+                  <div className="space-y-4 pt-2">
+                     <div className="p-4 rounded-xl bg-muted/30 border border-border/50 flex items-center justify-between">
+                        <div className="space-y-1">
+                           <p className="text-[0.55rem] font-black uppercase tracking-widest text-muted-foreground/60">Authorized Identifier</p>
+                           <p className="text-xs font-black tracking-tight text-foreground">{watch("email")}</p>
+                        </div>
+                        <Icon icon="ph:lock-key-bold" className="text-accent/40 text-xl" />
+                     </div>
+
+                     <div className="flex items-center gap-3">
+                        <Button 
+                          type="button" 
+                          variant="ghost"
+                          onClick={() => setSecurityModal({ type: "RESET_PASSWORD" })}
+                          className="flex-1 h-12 rounded-xl border border-border font-black uppercase tracking-widest text-[0.55rem] hover:bg-destructive/5 hover:text-destructive hover:border-destructive/20 transition-all"
+                        >
+                           Reset Access Key
+                        </Button>
+                        <Button 
+                          type="button" 
+                          onClick={() => setSecurityModal({ type: "UPDATE_EMAIL" })}
+                          className="flex-1 h-12 rounded-xl bg-accent text-accent-foreground hover:bg-accent/90 font-black uppercase tracking-widest text-[0.55rem] shadow-sm"
+                        >
+                           Update Email
+                        </Button>
+                     </div>
+                  </div>
+               </div>
+            </motion.div>
+          </div>
+        </div>
+
+        {/* Localization Registry */}
+        <div className="space-y-6">
+          <FusionSectionHeader
+            icon="ph:globe-stand-bold"
+            title="Localization"
+            description="Geographic residency protocols."
+          />
+
+          <div className="space-y-6">
+            {/* Permanent Matrix (Source of Truth) */}
+            <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="p-6 rounded-[2rem] bg-card border border-border space-y-4 shadow-sm">
+              <p className="text-[0.6rem] font-black uppercase tracking-widest text-muted-foreground/60 ml-2">Permanent Matrix</p>
+              <div className="grid grid-cols-2 gap-4">
+                <FusionInput label="Flat/Node" {...register("permanentAddress.flat")} disabled={!isEditMode} error={errors.permanentAddress?.flat?.message} />
+                <FusionInput label="Street" {...register("permanentAddress.street")} disabled={!isEditMode} error={errors.permanentAddress?.street?.message} />
+                <FusionInput label="City" {...register("permanentAddress.city")} disabled={!isEditMode} error={errors.permanentAddress?.city?.message} />
+                <FusionInput label="District" {...register("permanentAddress.district")} disabled={!isEditMode} error={errors.permanentAddress?.district?.message} />
+                <FusionInput label="State" {...register("permanentAddress.state")} disabled={!isEditMode} error={errors.permanentAddress?.state?.message} />
+                <FusionInput label="PIN" {...register("permanentAddress.pin")} disabled={!isEditMode} error={errors.permanentAddress?.pin?.message} />
+              </div>
+            </motion.div>
+
+            {/* Residential Registry (Mirrored/Temporary) */}
+            <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className={cn("p-6 rounded-[2rem] bg-muted/30 border border-border/50 space-y-4 transition-all duration-500", sameAsResidential && "opacity-60")}>
+              <div className="flex items-center justify-between ml-2">
+                <p className="text-[0.6rem] font-black uppercase tracking-widest text-muted-foreground/60">Residential Registry</p>
+                {isEditMode && (
+                  <button
+                    type="button"
+                    onClick={() => handleAddressSync(!sameAsResidential)}
+                    className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-background border border-border hover:bg-card transition-all"
+                  >
+                    <div className={cn("h-4 w-4 rounded border flex items-center justify-center transition-all", sameAsResidential ? "bg-primary border-primary text-primary-foreground" : "border-border")}>
+                      {sameAsResidential && <Icon icon="ph:check-bold" className="text-[10px]" />}
+                    </div>
+                    <span className="text-[0.55rem] font-black uppercase tracking-widest text-muted-foreground">Mirror Permanent</span>
+                  </button>
+                )}
+                {!isEditMode && sameAsResidential && (
+                  <div className="flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20">
+                    <Icon icon="ph:link-bold" className="text-[10px]" />
+                    <span className="text-[0.5rem] font-black uppercase tracking-widest">Synced</span>
+                  </div>
+                )}
+              </div>
+              <div className="grid grid-cols-2 gap-4">
+                <FusionInput label="Flat/Node" {...register("residentialAddress.flat")} disabled={!isEditMode || sameAsResidential} error={errors.residentialAddress?.flat?.message} />
+                <FusionInput label="Street" {...register("residentialAddress.street")} disabled={!isEditMode || sameAsResidential} error={errors.residentialAddress?.street?.message} />
+                <FusionInput label="City" {...register("residentialAddress.city")} disabled={!isEditMode || sameAsResidential} error={errors.residentialAddress?.city?.message} />
+                <FusionInput label="District" {...register("residentialAddress.district")} disabled={!isEditMode || sameAsResidential} error={errors.residentialAddress?.district?.message} />
+                <FusionInput label="State" {...register("residentialAddress.state")} disabled={!isEditMode || sameAsResidential} error={errors.residentialAddress?.state?.message} />
+                <FusionInput label="PIN" {...register("residentialAddress.pin")} disabled={!isEditMode || sameAsResidential} error={errors.residentialAddress?.pin?.message} />
+              </div>
+            </motion.div>
+          </div>
+        </div>
+      </div>
+
+      <div className="pt-10 border-t border-border/50 space-y-8">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <div className="flex items-center gap-3 mb-1">
+              <div className="h-7 w-7 rounded-lg bg-destructive/10 flex items-center justify-center text-destructive border border-destructive/20">
+                <Icon icon="ph:shield-warning-bold" className="text-sm" />
+              </div>
+              <h3 className="text-xl font-black tracking-tight text-foreground uppercase tracking-widest">Emergency Protocols</h3>
+            </div>
+            <p className="text-[0.6rem] font-bold text-muted-foreground uppercase tracking-widest ml-10">Crisis contact synchronization.</p>
+          </div>
+          {isEditMode && (
+            <Button
+              type="button"
+              onClick={() => append({ name: "", relationship: "", phoneNumber: "", email: "" })}
+              className="h-9 px-5 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 font-black uppercase tracking-widest text-[0.55rem] flex items-center gap-2"
+            >
+              <Icon icon="ph:plus-bold" /> Initialize Contact
+            </Button>
+          )}
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          <AnimatePresence>
+            {emergencyFields.map((field: any, idx: number) => (
+              <motion.div
+                key={field.id}
+                initial={{ opacity: 0, scale: 0.95 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.95 }}
+                className="p-6 rounded-[2rem] bg-card border border-border/50 relative group shadow-sm"
+              >
+                {isEditMode && (
+                  <button
+                    type="button"
+                    onClick={() => remove(idx)}
+                    className="absolute -top-2 -right-2 h-8 w-8 rounded-full bg-destructive text-destructive-foreground opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center shadow-lg"
+                  >
+                    <Icon icon="ph:trash-bold" className="text-sm" />
+                  </button>
+                )}
+                <div className="space-y-4">
+                  <FusionInput label="Contact Name" {...register(`emergencyContacts.${idx}.name`)} disabled={!isEditMode} error={(errors.emergencyContacts as any)?.[idx]?.name?.message} />
+                  <div className="grid grid-cols-2 gap-4">
+                    <FusionInput label="Relationship" {...register(`emergencyContacts.${idx}.relationship`)} disabled={!isEditMode} />
+                    <FusionInput label="Phone" {...register(`emergencyContacts.${idx}.phoneNumber`)} disabled={!isEditMode} />
+                  </div>
+                </div>
+              </motion.div>
+            ))}
+          </AnimatePresence>
+          {!emergencyFields.length && (
+            <div className="col-span-full py-10 text-center rounded-[2rem] border border-dashed border-border/50 bg-muted/20">
+              <p className="text-[0.6rem] font-black uppercase tracking-widest text-muted-foreground/30">No emergency artifacts discovered</p>
+            </div>
+          )}
+        </div>
+      </div>
+      <Dialog open={!!securityModal.type} onOpenChange={() => setSecurityModal({ type: null })}>
+        <DialogContent className="rounded-[2.5rem] border-border bg-card shadow-2xl p-10 max-w-lg">
+           <DialogHeader className="space-y-4">
+              <div className="h-16 w-16 rounded-[1.5rem] bg-accent/10 flex items-center justify-center text-accent border border-accent/20 mb-2">
+                 <Icon icon={securityModal.type === "RESET_PASSWORD" ? "ph:key-bold" : "ph:envelope-simple-bold"} className="text-3xl" />
+              </div>
+              <DialogTitle className="text-3xl font-black tracking-tighter">
+                {securityModal.type === "RESET_PASSWORD" ? "Reset Security Key?" : "Update Registry Email?"}
+              </DialogTitle>
+              <DialogDescription className="text-muted-foreground font-bold text-sm leading-relaxed uppercase tracking-wider">
+                {securityModal.type === "RESET_PASSWORD" 
+                  ? "This will generate a new temporary password and dispatch it to the current email artifact."
+                  : "Updating the email will reset the password and dispatch new credentials to the new email address."}
+              </DialogDescription>
+           </DialogHeader>
+
+           {securityModal.type === "UPDATE_EMAIL" && (
+             <div className="mt-8 space-y-4">
+                <FusionInput 
+                  label="New Registry Email" 
+                  placeholder="enter.new@email.com" 
+                  value={newEmailValue}
+                  onChange={(e) => setNewEmailValue(e.target.value)}
+                  required
+                />
+             </div>
+           )}
+
+           <div className="flex items-center gap-4 mt-10">
+              <Button disabled={isSecuritySyncing} onClick={() => setSecurityModal({ type: null })} variant="ghost" className="flex-1 h-14 rounded-2xl font-black uppercase tracking-widest text-[0.6rem] border border-border">Abort</Button>
+              <Button 
+                disabled={isSecuritySyncing || (securityModal.type === "UPDATE_EMAIL" && !newEmailValue)} 
+                onClick={handleSecurityAction} 
+                className="flex-1 h-14 rounded-2xl bg-primary text-primary-foreground hover:bg-primary/90 font-black uppercase tracking-widest text-[0.6rem] shadow-lg flex items-center justify-center gap-2"
+              >
+                 {isSecuritySyncing ? <Icon icon="ph:spinner-gap-bold" className="text-lg animate-spin" /> : "Authorize Change"}
+              </Button>
+           </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
