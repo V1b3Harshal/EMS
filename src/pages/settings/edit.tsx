@@ -1,8 +1,7 @@
 // src/pages/settings/edit.tsx
-"use client";
 
 import Head from "next/head";
-import { useRouter } from "next/navigation";
+import { useRouter } from "next/router";
 import { useState, FormEvent, useEffect } from "react";
 import { prisma } from "@/lib/prisma";
 import { GetServerSidePropsContext } from "next";

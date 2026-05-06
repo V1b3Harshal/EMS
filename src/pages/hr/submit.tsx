@@ -1,5 +1,4 @@
 // src/pages/hr/submit.tsx
-"use client";
 
 import { useState, useEffect, useCallback } from "react";
 import Head from "next/head";

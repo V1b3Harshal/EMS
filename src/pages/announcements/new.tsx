@@ -1,5 +1,4 @@
 // src/pages/announcements/new.tsx
-"use client";
 
 import Head from "next/head";
 import { useRouter } from "next/router";

@@ -20,7 +20,7 @@ export default function GlobalLoader() {
       router.events.off("routeChangeComplete", handleComplete);
       router.events.off("routeChangeError", handleComplete);
     };
-  });
+  }, []);
 
   return (
     <AnimatePresence>

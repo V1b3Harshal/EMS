@@ -1,5 +1,4 @@
 // src/pages/manage/leave.tsx
-"use client"
 
 import { useEffect, useState, useMemo } from "react"
 import Head from "next/head"
