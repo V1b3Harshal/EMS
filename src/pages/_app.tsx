@@ -26,17 +26,12 @@ const fontMono = Fira_Code({
 
 TimeAgo.addLocale(en);
 
+import SEO from "@/components/SEO";
+
 function App({ Component, pageProps }: AppProps) {
   return (
     <div className={`${fontSans.variable} ${fontMono.variable} font-sans antialiased`}>
-      <Head>
-        <link rel="icon" type="image/png" href="/favicon.png" />
-        <meta
-          name="viewport"
-          content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no"
-        />
-        <title>HPrime EMS | Personnel Registry</title>
-      </Head>
+      <SEO />
 
       <SessionProvider session={pageProps.session}>
         <ErrorBoundary fallback={<FallbackUI />}>

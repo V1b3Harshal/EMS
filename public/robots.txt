@@ -1,0 +1,8 @@
+User-agent: *
+Allow: /
+Allow: /login
+Disallow: /api/
+Disallow: /manage/
+Disallow: /hr/
+
+Sitemap: https://ems-v1.vercel.app/sitemap.xml
