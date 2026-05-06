@@ -30,11 +30,11 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
     try {
       const total = await prisma.mediaArtifact.count({
-        where: { userUsername: submittedBy as string, category: "hr_verification" },
+        where: { userUsername: submittedBy as string, category: "other_documents" },
       });
 
       const documents = await prisma.mediaArtifact.findMany({
-        where: { userUsername: submittedBy as string, category: "hr_verification" },
+        where: { userUsername: submittedBy as string, category: "other_documents" },
         orderBy: { dateCreated: "desc" },
         take: limit,
         skip: skip,
@@ -44,7 +44,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         id: doc.id,
         filename: doc.filename,
         dateSubmitted: doc.dateCreated,
-        status: doc.status.toLowerCase(),
+        status: (doc.status || "Pending").toLowerCase(),
       }));
 
       return res.status(200).json({
@@ -85,7 +85,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
               filename: (file as any).originalFilename,
               fileType: (file as any).mimetype,
               size: (file as any).size,
-              category: "hr_verification",
+              category: "other_documents",
               status: "Pending",
               userUsername: submittedBy as string,
               // We don't store the URL in the DB if we use a download proxy, 
