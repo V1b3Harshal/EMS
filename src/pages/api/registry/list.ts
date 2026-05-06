@@ -4,7 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { getProxyUser } from "@/lib/auth";
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
-  const userFromProxy = await getProxyUser(req);
+  const userFromProxy = await getProxyUser(req, res);
   if (!userFromProxy) return res.status(401).json({ message: "Unauthorized" });
 
   const { username, type } = req.query;

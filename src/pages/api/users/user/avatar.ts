@@ -4,7 +4,7 @@ import { getProxyUser } from "@/lib/auth";
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   try {
-    const sessionUser = await getProxyUser(req);
+    const sessionUser = await getProxyUser(req, res);
     if (!sessionUser) {
       return res.status(401).json({ error: "Unauthorized" });
     }

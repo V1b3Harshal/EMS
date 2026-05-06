@@ -130,27 +130,28 @@ export async function resetUserPassword(username: string, newPassword: string) {
   }
 }
 
-import { getToken } from 'next-auth/jwt';
+import { getServerSession } from "next-auth/next";
+import { authOptions } from "./auth-config";
 
 /**
  * Retrieves user metadata.
- * This is faster than getServerSession as it reads from the JWT token.
- * It also falls back to proxy-injected headers for legacy compatibility.
+ * Uses getServerSession for robust cross-environment authentication.
  * @param req The incoming request.
+ * @param res The outgoing response (required for getServerSession).
  */
-export async function getProxyUser(req: any) {
-  // 1. Try reading directly from JWT (Most reliable in Node.js runtime)
+export async function getProxyUser(req: any, res?: any) {
+  // 1. Primary: Use NextAuth's official session retriever
   try {
-    const token = await getToken({ req, secret: process.env.NEXTAUTH_SECRET });
-    if (token) {
+    const session = await getServerSession(req, res as any, authOptions);
+    if (session?.user) {
       return {
-        id: (token.sub || token.id || "") as string,
-        username: token.username as string,
-        role: token.role as string,
+        id: session.user.id,
+        username: session.user.username,
+        role: session.user.role,
       };
     }
   } catch (error) {
-    console.error("Error getting token in getProxyUser:", error);
+    console.error("Error retrieving session in getProxyUser:", error);
   }
 
   // 2. Fallback: Try reading from Headers (Injected by Proxy)

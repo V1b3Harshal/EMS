@@ -15,7 +15,7 @@ export const config = {
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   // Use the high-performance Proxy User pattern
-  const user = await getProxyUser(req);
+  const user = await getProxyUser(req, res);
   if (!user) return res.status(401).json({ message: "Unauthorized access denied." });
 
   if (req.method !== "POST") return res.status(405).json({ message: "Method logic not permitted." });

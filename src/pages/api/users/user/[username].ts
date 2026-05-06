@@ -16,7 +16,7 @@ export default async function handler(
 
   try {
     // Validate session & role via Proxy
-    const sessionUser = await getProxyUser(req);
+    const sessionUser = await getProxyUser(req, res);
     if (
       !sessionUser ||
       !ALLOWED_ROLES.includes(sessionUser.role as string)
