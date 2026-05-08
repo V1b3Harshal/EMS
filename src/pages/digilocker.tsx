@@ -238,7 +238,7 @@ export default function DigilockerPage({ digilockerFiles, username }: Props) {
 }
 
 export const getServerSideProps: GetServerSideProps = async (context) => {
-  const userFromProxy = await getProxyUser(context.req);
+  const userFromProxy = await getProxyUser(context.req, context.res);
   if (userFromProxy) {
     const digilockerFiles = await prisma.mediaArtifact.findMany({
       where: { 

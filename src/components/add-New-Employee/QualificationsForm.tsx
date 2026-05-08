@@ -32,15 +32,15 @@ const QualificationsForm: React.FC = () => {
         <div className="flex items-center justify-between">
           <FusionSectionHeader
             icon="ph:student-bold"
-            title="Academic Credentials"
-            description="Education & credentials verification."
+            title="Educational Background"
+            description="Details of academic qualifications."
           />
           <Button 
             type="button"
             onClick={() => qAppend({ name: "", level: "", institution: "", startDate: "", endDate: "" })} 
             className="h-9 px-5 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 font-black uppercase tracking-widest text-[0.55rem] flex items-center gap-2"
           >
-             <Icon icon="ph:plus-bold" /> Add Artifact
+             <Icon icon="ph:plus-bold" /> Add Qualification
           </Button>
         </div>
 
@@ -107,7 +107,7 @@ const QualificationsForm: React.FC = () => {
            </AnimatePresence>
            {!qFields.length && (
              <div className="text-center py-10 rounded-[2rem] bg-muted/20 border border-border/30 border-dashed">
-                <p className="text-[0.6rem] font-black uppercase tracking-widest text-muted-foreground/30">No academic artifacts synchronized</p>
+                <p className="text-[0.6rem] font-black uppercase tracking-widest text-muted-foreground/30">No education details added yet</p>
              </div>
            )}
         </div>
@@ -118,15 +118,15 @@ const QualificationsForm: React.FC = () => {
         <div className="flex items-center justify-between">
           <FusionSectionHeader
             icon="ph:briefcase-bold"
-            title="Professional Lineage"
-            description="Career progression & experience history."
+            title="Work Experience"
+            description="Details of previous employment."
           />
           <Button 
             type="button"
             onClick={() => eAppend({ jobTitle: "", company: "", startDate: "", endDate: "", description: "" })} 
             className="h-9 px-5 rounded-lg bg-accent text-accent-foreground hover:bg-accent/90 font-black uppercase tracking-widest text-[0.55rem] flex items-center gap-2"
           >
-             <Icon icon="ph:plus-bold" /> Record Lineage
+             <Icon icon="ph:plus-bold" /> Add Experience
           </Button>
         </div>
 
@@ -187,7 +187,7 @@ const QualificationsForm: React.FC = () => {
            </AnimatePresence>
            {!eFields.length && (
              <div className="text-center py-10 rounded-[2rem] bg-muted/20 border border-border/30 border-dashed">
-                <p className="text-[0.6rem] font-black uppercase tracking-widest text-muted-foreground/30">No professional lineage artifacts discovered</p>
+                <p className="text-[0.6rem] font-black uppercase tracking-widest text-muted-foreground/30">No work experience added yet</p>
              </div>
            )}
         </div>

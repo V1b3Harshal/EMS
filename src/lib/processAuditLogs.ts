@@ -36,9 +36,30 @@ interface AuditLog {
   
     auditLogs.forEach((log) => {
       try {
-        const details = JSON.parse(log.details);
+        // Robust JSON detection and parsing
+        let details: any;
+        const rawDetails = log.details || "{}";
+        
+        if (rawDetails.trim().startsWith('{') || rawDetails.trim().startsWith('[')) {
+          details = JSON.parse(rawDetails);
+        } else {
+          // Handle legacy or malformed logs that stored raw strings
+          details = { message: rawDetails };
+        }
 
         // Special handling for artifact actions that don't follow the {old, new} diff pattern
+        if (log.action === "CREATE_USER") {
+          const field = `Security › Enrollment`;
+          if (!changeHistory[field]) changeHistory[field] = [];
+          changeHistory[field].push({
+            old: "N/A",
+            new: `Personnel Enrollment Protocol Initiated (Role: ${details.initialRole || 'USER'})`,
+            datePerformed: log.datePerformed,
+            performedBy: log.performedBy,
+          });
+          return;
+        }
+
         if (log.action === "UPLOAD_ARTIFACT") {
           const field = `Registry › ${details.category || 'Artifact'}`;
           if (!changeHistory[field]) changeHistory[field] = [];
@@ -81,6 +102,18 @@ interface AuditLog {
           changeHistory[field].push({
             old: details.filename,
             new: "Purged from Registry",
+            datePerformed: log.datePerformed,
+            performedBy: log.performedBy,
+          });
+          return;
+        }
+
+        if (log.action === "EXPORT_PROFILE") {
+          const field = `Security › Data Export`;
+          if (!changeHistory[field]) changeHistory[field] = [];
+          changeHistory[field].push({
+            old: "Secure Repository",
+            new: `Artifact Exported (${details.format || 'DOC'})`,
             datePerformed: log.datePerformed,
             performedBy: log.performedBy,
           });

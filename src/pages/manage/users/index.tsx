@@ -84,7 +84,7 @@ export default function ManageUsers({ users }: { users: UserWithExtras[] }) {
         <div className="absolute bottom-[-10%] right-[-10%] w-[50%] h-[50%] bg-accent/5 blur-[150px] rounded-full" />
       </div>
 
-      <div className="relative z-10 max-w-[1600px] mx-auto px-8 lg:px-12 py-16 space-y-16">
+      <div className="relative z-10 max-w-[1600px] mx-auto px-6 md:px-8 lg:px-12 pt-10 pb-20 md:pt-16 md:pb-32 space-y-10 md:space-y-16">
         {/* Header Protocol */}
         <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-12">
           <motion.div initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }}>
@@ -92,24 +92,25 @@ export default function ManageUsers({ users }: { users: UserWithExtras[] }) {
                <div className="h-10 w-10 rounded-xl bg-primary/10 flex items-center justify-center text-primary border border-primary/20">
                   <Icon icon="ph:users-four-bold" className="text-2xl" />
                </div>
-               <span className="text-[10px] font-black uppercase tracking-[0.5em] text-primary">Secure Personnel Registry</span>
+               <span className="text-[10px] font-black uppercase tracking-[0.5em] text-primary">Directory</span>
             </div>
-            <h1 className="text-6xl xl:text-8xl font-black tracking-tighter leading-none text-foreground">
+            <h1 className="text-3xl md:text-6xl lg:text-8xl font-black tracking-tighter leading-[0.9] text-foreground">
               User <span className="text-muted-foreground/20">Directory</span>
             </h1>
           </motion.div>
 
-          <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} className="flex items-center gap-6">
-             <div className="bg-card/50 backdrop-blur-2xl border border-border p-4 rounded-[2.5rem] flex items-center gap-6 shadow-sm">
-                <div className="px-6">
-                   <p className="text-[0.6rem] font-black uppercase tracking-[0.3em] text-muted-foreground">Registry Capacity</p>
-                   <p className="text-2xl font-black tracking-tighter text-foreground">{users.length} <span className="text-sm text-muted-foreground/20 uppercase tracking-widest font-bold">Personnel</span></p>
+          <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} className="flex items-center gap-4 md:gap-6">
+             <div className="bg-card/50 backdrop-blur-2xl border border-border p-3 md:p-4 rounded-2xl md:rounded-[2.5rem] flex items-center gap-4 md:gap-6 shadow-sm">
+                <div className="px-3 md:px-6">
+                   <p className="text-[0.6rem] font-black uppercase tracking-[0.3em] text-muted-foreground">Active Personnel</p>
+                   <p className="text-lg md:text-2xl font-black tracking-tighter text-foreground">{users.length} <span className="text-[0.65rem] text-muted-foreground/20 uppercase tracking-widest font-bold">Total</span></p>
                 </div>
                 <div className="h-10 w-px bg-border" />
                 <Link href="/add-New-Employee">
-                   <Button className="h-14 px-10 rounded-2xl bg-primary text-primary-foreground hover:bg-primary/90 font-black uppercase tracking-widest text-[0.65rem] transition-all flex items-center gap-3 shadow-lg">
+                   <Button className="h-11 md:h-14 px-5 md:px-10 rounded-xl md:rounded-2xl bg-primary text-primary-foreground hover:bg-primary/90 font-black uppercase tracking-widest text-[0.6rem] md:text-[0.65rem] transition-all flex items-center gap-3 shadow-lg">
                       <Icon icon="ph:user-plus-bold" className="text-xl" />
-                      Initialize Onboarding
+                      <span className="hidden sm:inline">Add Employee</span>
+                      <span className="sm:hidden">Add</span>
                    </Button>
                 </Link>
              </div>
@@ -117,13 +118,13 @@ export default function ManageUsers({ users }: { users: UserWithExtras[] }) {
         </div>
 
         {/* Filtering Matrix */}
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-8">
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 md:gap-8">
            <FusionInput
-             placeholder="Search Identifier or Name..."
+             placeholder="Search by name or ID..."
              value={query}
              onChange={(e) => setQuery(e.target.value)}
-             containerClassName="md:col-span-1"
-             className="h-16 shadow-sm"
+             containerClassName="sm:col-span-2 md:col-span-1"
+             className="h-12 md:h-16 shadow-sm"
            />
            <FusionSelect
              label=""
@@ -158,62 +159,58 @@ export default function ManageUsers({ users }: { users: UserWithExtras[] }) {
                   transition={{ delay: idx * 0.05 }}
                   className="group relative"
                 >
-                   <Card className="relative rounded-[3rem] border-border bg-card/50 backdrop-blur-3xl hover:bg-card transition-all duration-500 overflow-hidden shadow-sm hover:shadow-xl hover:border-primary/20">
-                      <CardContent className="p-10">
-                         <div className="flex flex-col xl:flex-row items-center justify-between gap-12">
-                            <div className="flex flex-col md:flex-row items-center gap-10 flex-1 w-full">
-                               <div className="relative">
-                                  <div className="h-24 w-24 rounded-[2.5rem] bg-muted border border-border flex items-center justify-center text-3xl font-black text-muted-foreground/30 group-hover:border-primary/30 group-hover:text-primary transition-all duration-500 overflow-hidden shadow-inner">
-                                     {user.profileImageUrl ? (
-                                       <img src={user.profileImageUrl} alt="" className="h-full w-full object-cover" />
-                                     ) : (
-                                       <span>{user.firstName[0]}{user.lastName[0]}</span>
-                                     )}
-                                  </div>
-                                  <div className="absolute -bottom-2 -right-2 h-8 w-8 rounded-xl bg-accent text-accent-foreground border-4 border-background flex items-center justify-center text-[0.6rem] font-black shadow-lg">
-                                     <Icon icon="ph:check-bold" />
-                                  </div>
-                               </div>
-
-                               <div className="flex-1 text-center md:text-left">
-                                  <div className="flex flex-col md:flex-row md:items-center gap-3 md:gap-6 mb-3">
-                                     <h3 className="text-3xl font-black tracking-tighter text-foreground">{user.firstName} {user.lastName}</h3>
-                                     <Badge className="w-fit mx-auto md:mx-0 bg-primary/10 text-primary border-primary/20 rounded-full px-4 py-1 text-[0.6rem] font-black uppercase tracking-widest shadow-sm">
-                                        {user.role}
-                                     </Badge>
-                                  </div>
-                                  <div className="flex flex-wrap justify-center md:justify-start items-center gap-8 text-[0.6rem] font-black text-muted-foreground/40 uppercase tracking-widest">
-                                     <div className="flex items-center gap-2">
-                                        <Icon icon="ph:fingerprint-bold" className="text-lg text-primary/60" />
-                                        <span>ID: {user.username}</span>
-                                     </div>
-                                     <div className="flex items-center gap-2">
-                                        <Icon icon="ph:buildings-bold" className="text-lg text-primary/60" />
-                                        <span>Dept: {user.department ?? "N/A"}</span>
-                                     </div>
-                                     <div className="flex items-center gap-2">
-                                        <Icon icon="ph:map-pin-bold" className="text-lg text-primary/60" />
-                                        <span>Node: {user.workLocation ?? "Remote"}</span>
-                                     </div>
-                                  </div>
-                               </div>
-                            </div>
-
-                            <div className="flex items-center gap-4 w-full xl:w-auto">
-                               <Link href={`/manage/users/user/${user.username}`} className="flex-1 xl:flex-none">
-                                  <Button className="w-full xl:w-48 h-16 rounded-2xl bg-muted border border-border text-foreground hover:bg-card hover:border-primary/20 font-black uppercase tracking-widest text-[0.7rem] transition-all shadow-sm">
-                                     Review Profile
-                                  </Button>
-                               </Link>
-                               <Link href={`/manage/users/user/${user.username}?edit=true`} className="flex-1 xl:flex-none">
-                                  <Button className="w-full xl:w-48 h-16 rounded-2xl bg-primary text-primary-foreground hover:bg-primary/90 font-black uppercase tracking-widest text-[0.7rem] transition-all shadow-lg active:scale-95">
-                                     Mutate Registry
-                                  </Button>
-                               </Link>
-                            </div>
-                         </div>
-                      </CardContent>
-                   </Card>
+                    <Card className="relative rounded-[2rem] md:rounded-[3rem] border-border bg-card/50 backdrop-blur-3xl hover:bg-card transition-all duration-500 overflow-hidden shadow-sm hover:shadow-xl hover:border-primary/20">
+                       <CardContent className="p-5 md:p-10">
+                          <div className="flex flex-col xl:flex-row items-center justify-between gap-6 md:gap-12">
+                             <div className="flex flex-col md:flex-row items-center gap-6 md:gap-10 flex-1 w-full">
+                                <div className="relative">
+                                   <div className="h-20 w-20 md:h-24 md:w-24 rounded-2xl md:rounded-[2.5rem] bg-muted border border-border flex items-center justify-center text-2xl md:text-3xl font-black text-muted-foreground/30 group-hover:border-primary/30 group-hover:text-primary transition-all duration-500 overflow-hidden shadow-inner">
+                                      {user.profileImageUrl ? (
+                                        <img src={user.profileImageUrl} alt="" className="h-full w-full object-cover" />
+                                      ) : (
+                                        <span>{user.firstName[0]}{user.lastName[0]}</span>
+                                      )}
+                                   </div>
+                                   <div className="absolute -bottom-1 -right-1 h-7 w-7 rounded-lg bg-accent text-accent-foreground border-4 border-background flex items-center justify-center text-[0.5rem] font-black shadow-lg">
+                                      <Icon icon="ph:check-bold" />
+                                   </div>
+                                </div>
+ 
+                                <div className="flex-1 text-center md:text-left">
+                                   <div className="flex flex-col md:flex-row md:items-center gap-2 md:gap-6 mb-2 md:mb-3">
+                                      <h3 className="text-2xl md:text-3xl font-black tracking-tighter text-foreground">{user.firstName} {user.lastName}</h3>
+                                      <Badge className="w-fit mx-auto md:mx-0 bg-primary/10 text-primary border-primary/20 rounded-full px-3 py-0.5 md:px-4 md:py-1 text-[0.55rem] md:text-[0.6rem] font-black uppercase tracking-widest shadow-sm">
+                                         {user.role}
+                                      </Badge>
+                                   </div>
+                                   <div className="flex flex-wrap justify-center md:justify-start items-center gap-4 md:gap-8 text-[0.55rem] md:text-[0.6rem] font-black text-muted-foreground/40 uppercase tracking-widest">
+                                      <div className="flex items-center gap-2">
+                                         <Icon icon="ph:fingerprint-bold" className="text-base md:text-lg text-primary/60" />
+                                         <span>ID: {user.username}</span>
+                                      </div>
+                                      <div className="flex items-center gap-2">
+                                         <Icon icon="ph:buildings-bold" className="text-base md:text-lg text-primary/60" />
+                                         <span>Dept: {user.department ?? "N/A"}</span>
+                                      </div>
+                                      <div className="flex items-center gap-2">
+                                         <Icon icon="ph:map-pin-bold" className="text-base md:text-lg text-primary/60" />
+                                         <span>Loc: {user.workLocation ?? "Remote"}</span>
+                                      </div>
+                                   </div>
+                                </div>
+                             </div>
+ 
+                              <div className="flex flex-col sm:flex-row items-center gap-3 md:gap-4 w-full xl:w-auto">
+                                 <Link href={`/manage/users/user/${user.username}`} className="w-full sm:flex-1 xl:flex-none">
+                                    <Button className="w-full xl:w-64 h-12 md:h-16 rounded-xl md:rounded-2xl bg-primary text-primary-foreground hover:bg-primary/90 font-black uppercase tracking-widest text-[0.6rem] md:text-[0.7rem] transition-all shadow-lg active:scale-95 flex items-center justify-center gap-3">
+                                       View Personnel Profile
+                                       <Icon icon="ph:arrow-right-bold" className="text-xl" />
+                                    </Button>
+                                 </Link>
+                              </div>
+                          </div>
+                       </CardContent>
+                    </Card>
                 </motion.div>
               ))}
            </AnimatePresence>

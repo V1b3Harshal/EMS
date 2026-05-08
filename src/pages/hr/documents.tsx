@@ -58,33 +58,33 @@ export default function HrDocuments({ hrDocuments }: Props) {
   return (
     <div className="space-y-10 animate-in fade-in duration-700">
       <Head>
-        <title>EMS | Credential Verification Center</title>
+        <title>EMS | Personnel Documents</title>
       </Head>
 
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
-        <div>
-          <h1 className="text-4xl font-black tracking-tighter">Verification Command</h1>
-          <p className="text-muted-foreground font-medium uppercase tracking-[0.2em] text-[0.7rem] mt-1">Review and validate personnel credentials</p>
-        </div>
-        <div className="flex items-center gap-4 px-6 py-4 rounded-[2rem] bg-card border border-border shadow-xl">
+        <motion.div initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }}>
+          <h1 className="text-3xl md:text-5xl lg:text-7xl font-black tracking-tighter leading-[0.9]">Document <span className="text-muted-foreground/30">Review</span></h1>
+          <p className="text-muted-foreground font-black uppercase tracking-[0.2em] text-[0.6rem] md:text-[0.7rem] mt-3">Verify and manage employee personnel records</p>
+        </motion.div>
+        <div className="flex items-center gap-4 px-5 md:px-6 py-3 md:py-4 rounded-2xl md:rounded-[2rem] bg-card border border-border shadow-xl">
            <div className="flex flex-col items-center">
-              <span className="text-[0.6rem] font-black uppercase text-muted-foreground mb-1">Queue</span>
-              <span className="text-2xl font-black text-amber-500 leading-none">{hrDocuments.filter(d => d.status === "Pending").length}</span>
+              <span className="text-[0.6rem] font-black uppercase text-muted-foreground mb-1">Pending</span>
+              <span className="text-xl md:text-2xl font-black text-amber-500 leading-none">{hrDocuments.filter(d => d.status === "Pending").length}</span>
            </div>
-           <div className="h-8 w-[1px] bg-border mx-2" />
+           <div className="h-8 w-[1px] bg-border mx-2 md:mx-4" />
            <div className="flex flex-col items-center">
-              <span className="text-[0.6rem] font-black uppercase text-muted-foreground mb-1">Cleared</span>
-              <span className="text-2xl font-black text-emerald-500 leading-none">{hrDocuments.filter(d => d.status === "Approved").length}</span>
+              <span className="text-[0.6rem] font-black uppercase text-muted-foreground mb-1">Approved</span>
+              <span className="text-xl md:text-2xl font-black text-emerald-500 leading-none">{hrDocuments.filter(d => d.status === "Approved").length}</span>
            </div>
         </div>
       </div>
 
-      <Card className="rounded-[3rem] border-border bg-card shadow-2xl overflow-hidden">
-        <CardHeader className="p-10 border-b border-border bg-muted/5">
+      <Card className="rounded-[2rem] md:rounded-[3rem] border-border bg-card shadow-2xl overflow-hidden">
+        <CardHeader className="p-6 md:p-10 border-b border-border bg-muted/5">
            <div className="flex items-center justify-between">
               <div>
-                <CardTitle className="text-xl font-black tracking-tight">Active Clearances</CardTitle>
-                <p className="text-[0.6rem] font-black text-muted-foreground uppercase tracking-widest mt-1">Personnel documentation waiting for review</p>
+                <CardTitle className="text-xl font-black tracking-tight">Recent Submissions</CardTitle>
+                <p className="text-[0.6rem] font-black text-muted-foreground uppercase tracking-widest mt-1">Employee documents waiting for review</p>
               </div>
               <Badge variant="outline" className="rounded-xl font-black text-[0.6rem] uppercase tracking-widest px-3 py-1">Real-time Feed</Badge>
            </div>
@@ -94,11 +94,11 @@ export default function HrDocuments({ hrDocuments }: Props) {
             <Table>
               <TableHeader className="bg-muted/10">
                 <TableRow className="border-border hover:bg-transparent">
-                  <TableHead className="pl-10 py-6 text-[0.65rem] font-black uppercase tracking-[0.2em] text-muted-foreground">Submitter</TableHead>
-                  <TableHead className="py-6 text-[0.65rem] font-black uppercase tracking-[0.2em] text-muted-foreground">Document Identity</TableHead>
-                  <TableHead className="py-6 text-[0.65rem] font-black uppercase tracking-[0.2em] text-muted-foreground text-center">Protocol Status</TableHead>
-                  <TableHead className="py-6 text-[0.65rem] font-black uppercase tracking-[0.2em] text-muted-foreground">Logged On</TableHead>
-                  <TableHead className="pr-10 py-6 text-[0.65rem] font-black uppercase tracking-[0.2em] text-muted-foreground text-right">Operational Actions</TableHead>
+                  <TableHead className="pl-6 md:pl-10 py-6 text-[0.6rem] md:text-[0.65rem] font-black uppercase tracking-[0.2em] text-muted-foreground">Submitter</TableHead>
+                  <TableHead className="py-6 text-[0.6rem] md:text-[0.65rem] font-black uppercase tracking-[0.2em] text-muted-foreground">Document</TableHead>
+                  <TableHead className="py-6 text-[0.6rem] md:text-[0.65rem] font-black uppercase tracking-[0.2em] text-muted-foreground text-center">Status</TableHead>
+                  <TableHead className="py-6 text-[0.6rem] md:text-[0.65rem] font-black uppercase tracking-[0.2em] text-muted-foreground">Submission</TableHead>
+                  <TableHead className="pr-6 md:pr-10 py-6 text-[0.6rem] md:text-[0.65rem] font-black uppercase tracking-[0.2em] text-muted-foreground text-right">Actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -106,7 +106,7 @@ export default function HrDocuments({ hrDocuments }: Props) {
                   <TableRow>
                     <TableCell colSpan={5} className="py-24 text-center">
                        <Icon icon="ph:shield-slash-bold" className="text-7xl text-muted-foreground/20 mx-auto mb-4" />
-                       <p className="text-[0.7rem] font-black uppercase tracking-[0.3em] text-muted-foreground">Verification Queue Clear</p>
+                       <p className="text-[0.7rem] font-black uppercase tracking-[0.3em] text-muted-foreground">No pending documents</p>
                     </TableCell>
                   </TableRow>
                 ) : (
@@ -119,7 +119,7 @@ export default function HrDocuments({ hrDocuments }: Props) {
                         transition={{ delay: i * 0.03 }}
                         className="border-border hover:bg-primary/5 transition-colors group"
                       >
-                        <TableCell className="pl-10 py-6">
+                        <TableCell className="pl-6 md:pl-10 py-6">
                            <div className="flex items-center gap-4">
                               <div className="relative h-11 w-11 shrink-0 flex items-center justify-center bg-muted rounded-2xl ring-2 ring-border group-hover:ring-primary/20 transition-all overflow-hidden">
                                  {doc.profileImageUrl ? (
@@ -161,7 +161,7 @@ export default function HrDocuments({ hrDocuments }: Props) {
                               <p className="text-[0.7rem] font-black tracking-tighter">{new Date(doc.dateSubmitted).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</p>
                            </div>
                         </TableCell>
-                        <TableCell className="pr-10 text-right">
+                        <TableCell className="pr-6 md:pr-10 text-right">
                            <div className="flex items-center justify-end gap-2">
                               <Button variant="secondary" size="icon" className="h-10 w-10 rounded-xl hover:bg-primary hover:text-white transition-all">
                                  <Icon icon="ph:eye-bold" className="text-xl" />
@@ -190,10 +190,10 @@ export default function HrDocuments({ hrDocuments }: Props) {
                                         <div className="space-y-4">
                                            <div className="flex items-center gap-2 text-destructive">
                                               <Icon icon="ph:warning-circle-fill" className="text-xl" />
-                                              <span className="text-[0.7rem] font-black uppercase tracking-widest">Rejection Protocol</span>
+                                              <span className="text-[0.7rem] font-black uppercase tracking-widest">Rejection Reason</span>
                                            </div>
                                            <Textarea 
-                                            placeholder="Provide technical reason for denial..." 
+                                            placeholder="Provide reason for rejection..." 
                                             value={rejectionReason}
                                             onChange={(e) => setRejectionReason(e.target.value)}
                                             className="min-h-[100px] rounded-2xl bg-muted/20 border-border"
@@ -202,7 +202,7 @@ export default function HrDocuments({ hrDocuments }: Props) {
                                             onClick={() => handleAction(doc.id, "reject")}
                                             className="w-full h-12 rounded-xl bg-destructive hover:bg-destructive/90 text-white font-black text-[0.6rem] uppercase tracking-widest"
                                            >
-                                              Confirm Denial
+                                              Confirm Rejection
                                            </Button>
                                         </div>
                                      </PopoverContent>
@@ -234,7 +234,7 @@ export default function HrDocuments({ hrDocuments }: Props) {
 }
 
 export const getServerSideProps: GetServerSideProps<Props> = async (context) => {
-  const userFromProxy = await getProxyUser(context.req);
+  const userFromProxy = await getProxyUser(context.req, context.res);
   if (!userFromProxy || userFromProxy.role !== "HR") return { redirect: { destination: "/unauthorized", permanent: false } };
 
   const hrDocumentsRaw = await prisma.mediaArtifact.findMany({

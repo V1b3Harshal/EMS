@@ -19,11 +19,11 @@ interface CommandItem {
 const COMMANDS: CommandItem[] = [
   { id: "dash", title: "Dashboard", description: "View system overview", icon: "ph:chart-pie-slice-bold", url: "/", category: "Navigation" },
   { id: "ann", title: "Announcements", description: "Broadcasts and alerts", icon: "ph:megaphone-bold", url: "/announcements", category: "Navigation" },
-  { id: "att", title: "My Attendance", description: "Presence logs", icon: "ph:calendar-check-bold", url: "/attendance", category: "Navigation" },
-  { id: "new-emp", title: "Initialize Personnel", description: "Onboard new employee", icon: "ph:user-plus-bold", url: "/add-New-Employee", category: "Actions" },
-  { id: "manage-users", title: "User Directory", description: "Manage entire staff", icon: "ph:users-three-bold", url: "/manage/users", category: "Administration" },
-  { id: "settings", title: "System Settings", description: "Configuration matrix", icon: "ph:gear-six-bold", url: "/settings", category: "System" },
-  { id: "logs", title: "System Logs", description: "Administrative audit trail", icon: "ph:clock-clockwise-bold", url: "/activity", category: "Administration" },
+  { id: "att", title: "My Attendance", description: "Attendance history", icon: "ph:calendar-check-bold", url: "/attendance", category: "Navigation" },
+  { id: "new-emp", title: "Add New Employee", description: "Onboard a new staff member", icon: "ph:user-plus-bold", url: "/add-New-Employee", category: "Quick Actions" },
+  { id: "manage-users", title: "User Directory", description: "Manage entire staff registry", icon: "ph:users-three-bold", url: "/manage/users", category: "Admin Tools" },
+  { id: "settings", title: "Account Settings", description: "Manage your profile and security", icon: "ph:gear-six-bold", url: "/settings", category: "System" },
+  { id: "logs", title: "Activity History", description: "View recent administrative changes", icon: "ph:clock-clockwise-bold", url: "/activity", category: "Admin Settings" },
 ];
 
 export function CommandPalette({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) {
@@ -77,7 +77,7 @@ export function CommandPalette({ isOpen, onClose }: { isOpen: boolean; onClose: 
   return (
     <AnimatePresence>
       {isOpen && (
-        <div className="fixed inset-0 z-[200] flex items-start justify-center pt-[15vh] px-4">
+        <div className="fixed inset-0 z-[200] flex items-start justify-center pt-[10vh] md:pt-[15vh] px-4">
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -89,13 +89,13 @@ export function CommandPalette({ isOpen, onClose }: { isOpen: boolean; onClose: 
             initial={{ opacity: 0, scale: 0.95, y: -20 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.95, y: -20 }}
-            className="relative w-full max-w-2xl overflow-hidden rounded-[2.5rem] bg-card/90 backdrop-blur-2xl border border-white/10 shadow-[0_0_80px_rgba(0,0,0,0.5)] flex flex-col"
+            className="relative w-full max-w-2xl overflow-hidden rounded-3xl md:rounded-[2.5rem] bg-card/90 backdrop-blur-2xl border border-white/10 shadow-[0_0_80px_rgba(0,0,0,0.5)] flex flex-col"
           >
-            <div className="flex items-center px-8 h-20 border-b border-border/50">
-              <Icon icon="ph:magnifying-glass-bold" className="text-2xl text-primary" />
+            <div className="flex items-center px-6 md:px-8 h-16 md:h-20 border-b border-border/50">
+              <Icon icon="ph:magnifying-glass-bold" className="text-xl md:text-2xl text-primary" />
               <input
                 autoFocus
-                placeholder="Synchronize command..."
+                placeholder="Search commands..."
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 className="flex-1 bg-transparent border-none outline-none px-6 text-lg font-bold placeholder:text-muted-foreground/30 text-foreground"
@@ -108,10 +108,10 @@ export function CommandPalette({ isOpen, onClose }: { isOpen: boolean; onClose: 
 
             <div className="max-h-[60vh] overflow-y-auto p-4 custom-scrollbar">
               {filteredCommands.length === 0 ? (
-                <div className="py-20 text-center space-y-4 opacity-30">
-                   <Icon icon="ph:detective-bold" className="text-6xl mx-auto" />
-                   <p className="text-sm font-black uppercase tracking-widest">No matching protocols found</p>
-                </div>
+                 <div className="py-20 text-center space-y-4 opacity-30">
+                    <Icon icon="ph:detective-bold" className="text-6xl mx-auto" />
+                    <p className="text-sm font-black uppercase tracking-widest">No matching commands found</p>
+                 </div>
               ) : (
                 <div className="space-y-6 p-4">
                   {Object.entries(

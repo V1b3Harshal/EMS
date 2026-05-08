@@ -63,22 +63,22 @@ const AttendanceCompactCard: React.FC = () => {
   };
 
   return (
-    <Card className="overflow-hidden border border-border bg-card/40 backdrop-blur-xl rounded-[2.5rem] shadow-2xl flex flex-col min-h-[550px]">
-      <CardHeader className="flex flex-row items-center justify-between p-8 pb-6">
+    <Card className="overflow-hidden border border-border bg-card/40 backdrop-blur-xl rounded-3xl md:rounded-[2.5rem] shadow-2xl flex flex-col min-h-[550px]">
+      <CardHeader className="flex flex-row items-center justify-between p-6 md:p-8 pb-4 md:pb-6">
         <div className="space-y-1">
-          <CardTitle className="text-2xl font-black tracking-tighter">Presence Log</CardTitle>
-          <p className="text-[0.65rem] font-black text-muted-foreground uppercase tracking-[0.2em]">Real-time employee activity</p>
+          <CardTitle className="text-xl md:text-2xl font-black tracking-tighter">Attendance Monitor</CardTitle>
+          <p className="text-[0.6rem] md:text-[0.65rem] font-black text-muted-foreground uppercase tracking-[0.2em]">Live employee activity</p>
         </div>
         <Link href="/hr/attendance">
           <Button variant="secondary" className="rounded-2xl h-11 px-6 text-xs font-black uppercase tracking-widest bg-muted/50 hover:bg-primary hover:text-primary-foreground transition-all">
-            Full Audit
+            View All Logs
           </Button>
         </Link>
       </CardHeader>
       
       <CardContent className="flex-1 p-0 flex flex-col">
         {isLoading ? (
-          <div className="p-8 space-y-6">
+          <div className="p-6 md:p-8 space-y-6">
             {[1, 2, 3, 4, 5].map((i) => (
               <div key={i} className="flex items-center justify-between">
                 <div className="flex items-center gap-4">
@@ -95,17 +95,17 @@ const AttendanceCompactCard: React.FC = () => {
         ) : attendanceData.length === 0 ? (
           <div className="flex-1 flex flex-col items-center justify-center py-20 text-muted-foreground/30">
             <Icon icon="ph:users-four-bold" className="text-6xl mb-4" />
-            <span className="text-[0.7rem] font-black uppercase tracking-[0.3em]">System Standby</span>
+            <span className="text-[0.7rem] font-black uppercase tracking-[0.3em]">No Activity</span>
           </div>
         ) : (
           <div className="flex-1 overflow-x-auto">
             <Table>
               <TableHeader className="bg-muted/10">
                 <TableRow className="border-border/50 hover:bg-transparent">
-                  <TableHead className="pl-8 py-6 text-[0.6rem] font-black uppercase tracking-[0.2em] text-muted-foreground">Staff Member</TableHead>
-                  <TableHead className="py-6 text-[0.6rem] font-black uppercase tracking-[0.2em] text-muted-foreground">Session Status</TableHead>
-                  <TableHead className="py-6 text-[0.6rem] font-black uppercase tracking-[0.2em] text-muted-foreground">Timeline</TableHead>
-                  <TableHead className="pr-8 py-6 text-[0.6rem] font-black uppercase tracking-[0.2em] text-muted-foreground text-right">Context</TableHead>
+                  <TableHead className="pl-8 py-6 text-[0.6rem] font-black uppercase tracking-[0.2em] text-muted-foreground">Employee</TableHead>
+                  <TableHead className="py-6 text-[0.6rem] font-black uppercase tracking-[0.2em] text-muted-foreground">Status</TableHead>
+                  <TableHead className="py-6 text-[0.6rem] font-black uppercase tracking-[0.2em] text-muted-foreground">Time Logs</TableHead>
+                  <TableHead className="pr-8 py-6 text-[0.6rem] font-black uppercase tracking-[0.2em] text-muted-foreground text-right">Details</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -166,13 +166,13 @@ const AttendanceCompactCard: React.FC = () => {
                             <div className="space-y-6">
                                <div className="flex items-center gap-3 text-primary">
                                  <Icon icon="ph:navigation-arrow-fill" className="text-2xl" />
-                                 <span className="text-[0.7rem] font-black uppercase tracking-[0.2em]">Geofence Metadata</span>
+                                 <span className="text-[0.7rem] font-black uppercase tracking-[0.2em]">Location Details</span>
                                </div>
                                <div className="space-y-3">
                                  <div className="p-4 rounded-2xl bg-muted/40 border border-border/50 group/item hover:bg-muted/60 transition-colors">
                                     <p className="text-[0.55rem] font-black text-muted-foreground uppercase mb-2 tracking-widest flex items-center">
                                       <Icon icon="ph:sign-in-bold" className="mr-1.5 text-emerald-500" />
-                                      Capture Point
+                                      Check-In Location
                                     </p>
                                     <p className="text-[0.75rem] font-bold leading-relaxed">{record.checkInAddress || "Standard GPS Point"}</p>
                                  </div>
@@ -180,7 +180,7 @@ const AttendanceCompactCard: React.FC = () => {
                                    <div className="p-4 rounded-2xl bg-muted/40 border border-border/50 group/item hover:bg-muted/60 transition-colors">
                                       <p className="text-[0.55rem] font-black text-muted-foreground uppercase mb-2 tracking-widest flex items-center">
                                         <Icon icon="ph:sign-out-bold" className="mr-1.5 text-destructive" />
-                                        Release Point
+                                        Check-Out Location
                                       </p>
                                       <p className="text-[0.75rem] font-bold leading-relaxed">{record.checkOutAddress}</p>
                                    </div>

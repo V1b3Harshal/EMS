@@ -60,11 +60,11 @@ export default function PersonalInfoForm({
           body: formData,
         });
 
-        if (!res.ok) throw new Error("Identity synchronization failure");
+        if (!res.ok) throw new Error("Profile update failed");
         const data = await res.json();
 
         setValue("profileImageUrl", data.url, { shouldDirty: true });
-        sileo.success({ title: "Identity Synchronized", description: "Profile artifact has been committed to the registry." });
+        sileo.success({ title: "Profile Updated", description: "Your profile photo has been updated successfully." });
       } catch (err: any) {
         sileo.error({ title: "Synchronization Error", description: err.message });
       } finally {
@@ -99,14 +99,14 @@ export default function PersonalInfoForm({
 
       if (!res.ok) {
         const err = await res.json();
-        throw new Error(err.message || "Security protocol synchronization failure");
+        throw new Error(err.message || "Security update failed");
       }
 
       sileo.success({ 
-        title: "Security Artifact Dispatched", 
+        title: "Security Update Sent", 
         description: securityModal.type === "RESET_PASSWORD" 
-          ? "A new security key has been dispatched to the current registry email."
-          : "Registry email updated and new credentials dispatched to the new artifact."
+          ? "A new password has been sent to your email."
+          : "Email updated and a new password has been sent to the new address."
       });
 
       if (securityModal.type === "UPDATE_EMAIL") {
@@ -116,7 +116,7 @@ export default function PersonalInfoForm({
       setSecurityModal({ type: null });
       setNewEmailValue("");
     } catch (err: any) {
-      sileo.error({ title: "Security protocol error", description: err.message });
+      sileo.error({ title: "Security Error", description: err.message });
     } finally {
       setIsSecuritySyncing(false);
     }
@@ -157,10 +157,10 @@ export default function PersonalInfoForm({
         </div>
 
         <div className="space-y-1.5 text-center md:text-left">
-          <h3 className="text-2xl font-black tracking-tight text-foreground leading-none">{watch("firstName") || "Personnel"} {watch("lastName") || "Profile"}</h3>
+          <h3 className="text-2xl font-black tracking-tight text-foreground leading-none">{watch("firstName") || "Employee"} {watch("lastName") || "Profile"}</h3>
           <p className="text-[0.65rem] font-bold text-muted-foreground uppercase tracking-widest flex items-center gap-2 justify-center md:justify-start">
             <Icon icon="ph:identification-card-bold" className="text-primary text-sm" />
-            ID: {userUsername || "EMS SYSTEM REGISTRY"}
+            ID: {userUsername || "SYSTEM USER"}
           </p>
         </div>
       </div>
@@ -169,12 +169,12 @@ export default function PersonalInfoForm({
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-10">
         {/* Identity & Security Registry (Left Side) */}
         <div className="space-y-6">
-          <FusionSectionHeader icon="ph:identification-badge-bold" title="Personnel Registry" description="Primary identification & security artifacts." />
+          <FusionSectionHeader icon="ph:identification-badge-bold" title="Personal Details" description="Basic information about the employee." />
           
           <div className="space-y-6">
-            {/* Personnel Artifacts Card (Primary Identity) */}
+            {/* Personal Details Card */}
             <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="p-6 rounded-[2rem] bg-card border border-border space-y-4 shadow-sm">
-               <p className="text-[0.6rem] font-black uppercase tracking-widest text-muted-foreground/60 ml-2">Personnel Artifacts</p>
+               <p className="text-[0.6rem] font-black uppercase tracking-widest text-muted-foreground/60 ml-2">Personal Details</p>
                <div className="grid grid-cols-2 gap-4">
                   <FusionInput label="First Name" {...register("firstName")} disabled={!isEditMode} error={errors.firstName?.message} required />
                   <FusionInput label="Last Name" {...register("lastName")} disabled={!isEditMode} error={errors.lastName?.message} required />
@@ -199,9 +199,9 @@ export default function PersonalInfoForm({
                </div>
             </motion.div>
 
-            {/* Sovereignty & Security Card (Nationality + Reset Protocols) */}
+            {/* Security & Nationality Card */}
             <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="p-6 rounded-[2rem] bg-card border border-border space-y-6 shadow-sm relative overflow-hidden">
-               <p className="text-[0.6rem] font-black uppercase tracking-widest text-muted-foreground/60 ml-2">Sovereignty & Security</p>
+               <p className="text-[0.6rem] font-black uppercase tracking-widest text-muted-foreground/60 ml-2">Security & Nationality</p>
                
                <div className="space-y-6">
                   <div className="grid grid-cols-1">
@@ -211,7 +211,7 @@ export default function PersonalInfoForm({
                   <div className="space-y-4 pt-2">
                      <div className="p-4 rounded-xl bg-muted/30 border border-border/50 flex items-center justify-between">
                         <div className="space-y-1">
-                           <p className="text-[0.55rem] font-black uppercase tracking-widest text-muted-foreground/60">Authorized Identifier</p>
+                           <p className="text-[0.55rem] font-black uppercase tracking-widest text-muted-foreground/60">Login Email</p>
                            <p className="text-xs font-black tracking-tight text-foreground">{watch("email")}</p>
                         </div>
                         <Icon icon="ph:lock-key-bold" className="text-accent/40 text-xl" />
@@ -244,14 +244,14 @@ export default function PersonalInfoForm({
         <div className="space-y-6">
           <FusionSectionHeader
             icon="ph:globe-stand-bold"
-            title="Localization"
-            description="Geographic residency protocols."
+            title="Address Details"
+            description="Details of current and permanent residency."
           />
 
           <div className="space-y-6">
             {/* Permanent Matrix (Source of Truth) */}
             <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="p-6 rounded-[2rem] bg-card border border-border space-y-4 shadow-sm">
-              <p className="text-[0.6rem] font-black uppercase tracking-widest text-muted-foreground/60 ml-2">Permanent Matrix</p>
+              <p className="text-[0.6rem] font-black uppercase tracking-widest text-muted-foreground/60 ml-2">Permanent Address</p>
               <div className="grid grid-cols-2 gap-4">
                 <FusionInput label="Flat/Node" {...register("permanentAddress.flat")} disabled={!isEditMode} error={errors.permanentAddress?.flat?.message} />
                 <FusionInput label="Street" {...register("permanentAddress.street")} disabled={!isEditMode} error={errors.permanentAddress?.street?.message} />
@@ -265,7 +265,7 @@ export default function PersonalInfoForm({
             {/* Residential Registry (Mirrored/Temporary) */}
             <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className={cn("p-6 rounded-[2rem] bg-muted/30 border border-border/50 space-y-4 transition-all duration-500", sameAsResidential && "opacity-60")}>
               <div className="flex items-center justify-between ml-2">
-                <p className="text-[0.6rem] font-black uppercase tracking-widest text-muted-foreground/60">Residential Registry</p>
+                <p className="text-[0.6rem] font-black uppercase tracking-widest text-muted-foreground/60">Current Address</p>
                 {isEditMode && (
                   <button
                     type="button"
@@ -275,7 +275,7 @@ export default function PersonalInfoForm({
                     <div className={cn("h-4 w-4 rounded border flex items-center justify-center transition-all", sameAsResidential ? "bg-primary border-primary text-primary-foreground" : "border-border")}>
                       {sameAsResidential && <Icon icon="ph:check-bold" className="text-[10px]" />}
                     </div>
-                    <span className="text-[0.55rem] font-black uppercase tracking-widest text-muted-foreground">Mirror Permanent</span>
+                    <span className="text-[0.55rem] font-black uppercase tracking-widest text-muted-foreground">Same as permanent</span>
                   </button>
                 )}
                 {!isEditMode && sameAsResidential && (
@@ -305,9 +305,9 @@ export default function PersonalInfoForm({
               <div className="h-7 w-7 rounded-lg bg-destructive/10 flex items-center justify-center text-destructive border border-destructive/20">
                 <Icon icon="ph:shield-warning-bold" className="text-sm" />
               </div>
-              <h3 className="text-xl font-black tracking-tight text-foreground uppercase tracking-widest">Emergency Protocols</h3>
+              <h3 className="text-xl font-black tracking-tight text-foreground uppercase tracking-widest">Emergency Contacts</h3>
             </div>
-            <p className="text-[0.6rem] font-bold text-muted-foreground uppercase tracking-widest ml-10">Crisis contact synchronization.</p>
+            <p className="text-[0.6rem] font-bold text-muted-foreground uppercase tracking-widest ml-10">Who to contact in an emergency.</p>
           </div>
           {isEditMode && (
             <Button
@@ -315,7 +315,7 @@ export default function PersonalInfoForm({
               onClick={() => append({ name: "", relationship: "", phoneNumber: "", email: "" })}
               className="h-9 px-5 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 font-black uppercase tracking-widest text-[0.55rem] flex items-center gap-2"
             >
-              <Icon icon="ph:plus-bold" /> Initialize Contact
+              <Icon icon="ph:plus-bold" /> Add Contact
             </Button>
           )}
         </div>
@@ -351,7 +351,7 @@ export default function PersonalInfoForm({
           </AnimatePresence>
           {!emergencyFields.length && (
             <div className="col-span-full py-10 text-center rounded-[2rem] border border-dashed border-border/50 bg-muted/20">
-              <p className="text-[0.6rem] font-black uppercase tracking-widest text-muted-foreground/30">No emergency artifacts discovered</p>
+              <p className="text-[0.6rem] font-black uppercase tracking-widest text-muted-foreground/30">No emergency contacts added yet</p>
             </div>
           )}
         </div>
@@ -363,12 +363,12 @@ export default function PersonalInfoForm({
                  <Icon icon={securityModal.type === "RESET_PASSWORD" ? "ph:key-bold" : "ph:envelope-simple-bold"} className="text-3xl" />
               </div>
               <DialogTitle className="text-3xl font-black tracking-tighter">
-                {securityModal.type === "RESET_PASSWORD" ? "Reset Security Key?" : "Update Registry Email?"}
+                {securityModal.type === "RESET_PASSWORD" ? "Reset Password?" : "Update Login Email?"}
               </DialogTitle>
               <DialogDescription className="text-muted-foreground font-bold text-sm leading-relaxed uppercase tracking-wider">
                 {securityModal.type === "RESET_PASSWORD" 
-                  ? "This will generate a new temporary password and dispatch it to the current email artifact."
-                  : "Updating the email will reset the password and dispatch new credentials to the new email address."}
+                  ? "This will generate a new temporary password and send it to your current email address."
+                  : "Updating your email will reset your password and send new credentials to the new address."}
               </DialogDescription>
            </DialogHeader>
 

@@ -109,7 +109,7 @@ export default function AttendancePage({
 }
 
 export async function getServerSideProps(context: GetServerSidePropsContext) {
-  const userFromProxy = await getProxyUser(context.req);
+  const userFromProxy = await getProxyUser(context.req, context.res);
   const username = userFromProxy?.username || '';
 
   if (!username) {

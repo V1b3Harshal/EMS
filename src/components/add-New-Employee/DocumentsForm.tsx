@@ -25,8 +25,8 @@ const documentTypes = [
   { value: "resume", label: "Resume / CV" },
   { value: "experience_letter", label: "Experience Letter" },
   { value: "salary_slip", label: "Salary Slip" },
-  { value: "photo", label: "Personnel Photo" },
-  { value: "other_documents", label: "Miscellaneous Document" },
+  { value: "photo", label: "Employee Photo" },
+  { value: "other_documents", label: "Other Document" },
 ];
 
 export default function DocumentsForm() {
@@ -41,7 +41,7 @@ export default function DocumentsForm() {
       files.forEach(file => {
         const validation = validateFile(file, "document");
         if (validation.error) {
-          sileo.error({ title: "Artifact Rejection", description: `${file.name}: ${validation.error}` });
+          sileo.error({ title: "File Error", description: `${file.name}: ${validation.error}` });
         } else {
           validFiles.push({
             id: uuidv4(),
@@ -54,7 +54,7 @@ export default function DocumentsForm() {
       if (validFiles.length > 0) {
         const currentOthers = documents?.other_documents || [];
         setValue("documents.other_documents", [...currentOthers, ...validFiles]);
-        sileo.success({ title: "Artifacts Buffered", description: `${validFiles.length} documents staged for synchronization.` });
+        sileo.success({ title: "Files Uploaded", description: `${validFiles.length} documents are ready to be saved.` });
       }
       e.target.value = "";
     }
@@ -103,7 +103,7 @@ export default function DocumentsForm() {
                <div className="h-16 w-16 rounded-2xl bg-primary/10 flex items-center justify-center text-primary mb-4 transition-transform duration-500 group-hover:scale-110">
                   <Icon icon="ph:cloud-arrow-up-bold" className="text-3xl" />
                </div>
-               <p className="text-lg font-black tracking-tight text-foreground uppercase">Deposit Personnel Artifacts</p>
+               <p className="text-lg font-black tracking-tight text-foreground uppercase">Upload Employee Documents</p>
                <p className="text-[0.55rem] font-black text-muted-foreground mt-2 uppercase tracking-widest opacity-60">PDF, JPEG, PNG • MAX 10MB PER FILE</p>
             </div>
             <input id="file-upload" type="file" multiple className="hidden" onChange={handleFileChange} />
@@ -114,8 +114,8 @@ export default function DocumentsForm() {
       <div className="space-y-8">
          <FusionSectionHeader
             icon="ph:folders-bold"
-            title="Archive Registry"
-            description="Classification of uploaded artifacts."
+            title="Uploaded Documents"
+            description="Select the type for each uploaded file."
          />
 
          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -146,7 +146,7 @@ export default function DocumentsForm() {
                      </div>
 
                      <FusionSelect
-                        label="Classification"
+                        label="Document Type"
                         value={doc.category}
                         onValueChange={(val) => handleCategoryChange(doc.category, doc.id, val)}
                         options={documentTypes}
@@ -157,7 +157,7 @@ export default function DocumentsForm() {
             {!allDocuments.length && (
                <div className="col-span-full py-16 rounded-[2rem] border border-dashed border-border/50 bg-muted/20 flex flex-col items-center justify-center text-center">
                   <Icon icon="ph:file-x-bold" className="text-4xl text-muted-foreground/20 mb-4" />
-                  <p className="text-[0.65rem] font-black uppercase tracking-[0.2em] text-muted-foreground/40">No artifacts discovered in local buffer</p>
+                  <p className="text-[0.65rem] font-black uppercase tracking-[0.2em] text-muted-foreground/40">No documents uploaded yet</p>
                </div>
             )}
          </div>

@@ -170,7 +170,7 @@ export default function NewAnnouncement() {
     setIsSubmitting(true);
 
     if (!title.trim() || !editorContent.trim()) {
-      sileo.error({ title: "Validation Error", description: "Identity markers (Title and Text) must be specified." });
+      sileo.error({ title: "Form Error", description: "Title and Content are required." });
       setIsSubmitting(false);
       return;
     }
@@ -205,14 +205,14 @@ export default function NewAnnouncement() {
       }
 
       sileo.success({ 
-        title: "Broadcast Artifact Deployed", 
-        description: "The announcement has been successfully registered in the central communications hub and dispatched to the targeted personnel roles." 
+        title: "Announcement Published", 
+        description: "The announcement has been successfully published and sent to the selected audience." 
       });
       router.push("/announcements");
     } catch (err: any) {
       sileo.error({ 
-        title: "Dispatch Failure", 
-        description: `Protocol violation detected during broadcast deployment: ${err.message}` 
+        title: "Publishing Error", 
+        description: `There was an error while publishing the announcement: ${err.message}` 
       });
     } finally {
       setIsSubmitting(false);
@@ -262,7 +262,7 @@ export default function NewAnnouncement() {
            </motion.div>
            
            <motion.div initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} className="flex items-center gap-4">
-              <BackButton label="Abort Dispatch" />
+              <BackButton label="Cancel" />
               <Button 
                 onClick={handleDispatch}
                 disabled={isSubmitting}
@@ -271,12 +271,12 @@ export default function NewAnnouncement() {
                 {isSubmitting ? (
                   <>
                     <Icon icon="ph:spinner-gap-bold" className="text-xl animate-spin" />
-                    Synchronizing...
+                    Publishing...
                   </>
                 ) : (
                   <>
                     <Icon icon="ph:paper-plane-tilt-bold" className="text-xl" />
-                    Broadcast Dispatch
+                    Post Announcement
                   </>
                 )}
               </Button>
@@ -292,25 +292,25 @@ export default function NewAnnouncement() {
                 <div className="space-y-10">
                   <FusionSectionHeader 
                     icon="ph:text-t-bold" 
-                    title="Dispatch Content" 
-                    description="Primary broadcast payload and identity markers." 
+                    title="Announcement Details" 
+                    description="Enter the title and content of your announcement." 
                   />
                   
                   <div className="space-y-10">
                     <FusionInput
-                      label="Broadcast Subject"
+                      label="Announcement Title"
                       value={title}
                       onChange={(e) => setTitle(e.target.value)}
-                      placeholder="Specify dispatch title..."
+                      placeholder="Enter title here..."
                       className="text-lg"
                     />
 
                     <div className="space-y-4">
                       <div className="flex items-center justify-between px-2 mb-2">
-                        <label className="text-[0.7rem] font-black uppercase tracking-widest text-muted-foreground/60">Primary Payload</label>
+                        <label className="text-[0.7rem] font-black uppercase tracking-widest text-muted-foreground/60">Content</label>
                         <div className="flex items-center gap-2">
                            <span className="h-2 w-2 rounded-full bg-green-500 animate-pulse" />
-                           <span className="text-[0.6rem] font-black uppercase tracking-widest text-muted-foreground/40">Rich Text Registry Active</span>
+                           <span className="text-[0.6rem] font-black uppercase tracking-widest text-muted-foreground/40">Editor Active</span>
                         </div>
                       </div>
                       <div className="rounded-[2.5rem] border border-border bg-muted/5 overflow-hidden transition-all focus-within:border-primary/30 focus-within:bg-background shadow-inner">
@@ -320,7 +320,7 @@ export default function NewAnnouncement() {
                           modules={quillModules}
                           theme="snow"
                           className="fusion-quill-large"
-                          placeholder="Compose your broadcast dispatch here..."
+                          placeholder="Write your announcement content here..."
                         />
                       </div>
                       <div className="flex items-center gap-2 pl-2">
@@ -402,10 +402,10 @@ export default function NewAnnouncement() {
                         </div>
 
                         <div className="p-6 rounded-[2rem] bg-muted/20 border border-border space-y-5">
-                          <div className="flex items-center justify-between">
+                           <div className="flex items-center justify-between">
                              <div className="flex items-center gap-2">
                                 <Icon icon="ph:crop-bold" className="text-primary text-lg" />
-                                <span className="text-[0.65rem] font-black uppercase tracking-widest text-foreground">Calibration Aspect</span>
+                                <span className="text-[0.65rem] font-black uppercase tracking-widest text-foreground">Crop Ratio</span>
                              </div>
                              <div className="w-40">
                                <FusionSelect
@@ -418,7 +418,7 @@ export default function NewAnnouncement() {
                           <div className="flex items-center gap-2">
                              <Icon icon="ph:info-bold" className="text-primary/40" />
                              <p className="text-[0.55rem] text-muted-foreground font-bold uppercase tracking-widest leading-relaxed">
-                               Drag the handles to define the visual boundaries of your artifact.
+                               Drag the handles to crop your image correctly.
                              </p>
                           </div>
                         </div>
@@ -431,11 +431,11 @@ export default function NewAnnouncement() {
             {/* Protocol Settings */}
             <Card className="rounded-[2.5rem] border-border bg-card shadow-sm overflow-hidden border">
                <CardContent className="p-8 space-y-8">
-                  <FusionSectionHeader icon="ph:shield-check-bold" title="Protocols" description="Visibility & Persistence." />
+                  <FusionSectionHeader icon="ph:shield-check-bold" title="Visibility" description="Audience & Pinned status." />
                   
                   <div className="space-y-8">
                     <FusionSelect
-                      label="Deployment Target"
+                      label="Target Audience"
                       options={["EVERYONE", "HR", "ADMIN", "EMPLOYEE"]}
                       value={roleTarget}
                       onValueChange={setRoleTarget}
@@ -453,7 +453,7 @@ export default function NewAnnouncement() {
                         <div className={cn("h-10 w-10 rounded-xl flex items-center justify-center transition-all", pinned ? "bg-primary text-primary-foreground" : "bg-muted")}>
                            <Icon icon={pinned ? "ph:push-pin-fill" : "ph:push-pin-bold"} className="text-xl" />
                         </div>
-                        <span className="text-[0.6rem] font-black uppercase tracking-widest">Pin Dispatch</span>
+                        <span className="text-[0.6rem] font-black uppercase tracking-widest">Pin Announcement</span>
                       </button>
 
                       <button
@@ -467,7 +467,7 @@ export default function NewAnnouncement() {
                         <div className={cn("h-10 w-10 rounded-xl flex items-center justify-center transition-all", archived ? "bg-accent text-accent-foreground" : "bg-muted")}>
                            <Icon icon={archived ? "ph:archive-fill" : "ph:archive-bold"} className="text-xl" />
                         </div>
-                        <span className="text-[0.6rem] font-black uppercase tracking-widest">Archive Log</span>
+                        <span className="text-[0.6rem] font-black uppercase tracking-widest">Archive Announcement</span>
                       </button>
                     </div>
                   </div>

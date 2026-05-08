@@ -68,13 +68,13 @@ export default function AnnouncementsIndex({
       await fetch("/api/notifications/markAllRead", { method: "PATCH" });
       notifications.forEach((n) => { if (!n.isRead) markNotificationAsRead(n.id); });
       sileo.success({
-        title: "Alert Stream Synchronized",
-        description: "The communication feed has been successfully processed. All pending system alerts are now marked as acknowledged."
+        title: "Notifications Updated",
+        description: "All pending notifications have been marked as read."
       });
     } catch (error) {
       sileo.error({
-        title: "Synchronization Failure",
-        description: "Protocol mismatch detected. Failed to synchronize the alert stream with the central registry."
+        title: "Update Failed",
+        description: "Unable to sync notification status with the server."
       });
     }
   }, [notifications, markNotificationAsRead]);
@@ -125,8 +125,8 @@ export default function AnnouncementsIndex({
 
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <h1 className="text-4xl font-black tracking-tighter">Enterprise Feed</h1>
-          <p className="text-muted-foreground font-medium">Internal announcements and system notifications.</p>
+          <h1 className="text-2xl md:text-3xl lg:text-4xl font-black tracking-tighter">Announcements & Notifications</h1>
+          <p className="text-sm md:text-base text-muted-foreground font-medium">Internal company broadcasts and system activity.</p>
         </div>
         {(userRole === "HR" || userRole === "ADMIN") && (
           <Link href="/announcements/new">
@@ -139,18 +139,18 @@ export default function AnnouncementsIndex({
       </div>
 
       <Tabs value={selectedTab} onValueChange={setSelectedTab} className="space-y-8">
-        <TabsList className="bg-muted/50 p-1.5 rounded-2xl border border-border inline-flex h-auto">
-          <TabsTrigger value="announcements" className="rounded-xl px-6 py-2.5 text-sm font-black uppercase tracking-widest data-[state=active]:bg-primary data-[state=active]:text-primary-foreground transition-all">
+        <TabsList className="bg-muted/50 p-1 md:p-1.5 rounded-2xl border border-border flex h-auto w-fit max-w-full overflow-x-auto no-scrollbar">
+          <TabsTrigger value="announcements" className="rounded-xl px-4 md:px-6 py-2 md:py-2.5 text-[0.65rem] md:text-sm font-black uppercase tracking-widest data-[state=active]:bg-primary data-[state=active]:text-primary-foreground transition-all">
             Announcements
           </TabsTrigger>
-          <TabsTrigger value="notifications" className="rounded-xl px-6 py-2.5 text-sm font-black uppercase tracking-widest data-[state=active]:bg-primary data-[state=active]:text-primary-foreground transition-all flex items-center gap-2">
-            System Alerts
+          <TabsTrigger value="notifications" className="rounded-xl px-4 md:px-6 py-2 md:py-2.5 text-[0.65rem] md:text-sm font-black uppercase tracking-widest data-[state=active]:bg-primary data-[state=active]:text-primary-foreground transition-all flex items-center gap-2">
+            Notifications
             {unreadCount > 0 && <Badge className="h-5 min-w-[1.25rem] px-1 justify-center bg-accent text-accent-foreground border-none font-black text-[0.6rem]">{unreadCount}</Badge>}
           </TabsTrigger>
         </TabsList>
 
         <TabsContent value="announcements" className="space-y-8 mt-0 focus-visible:outline-none">
-          <div className="bg-card border border-border p-8 rounded-[2.5rem] shadow-xl space-y-6">
+          <div className="bg-card border border-border p-6 md:p-8 rounded-3xl md:rounded-[2.5rem] shadow-xl space-y-6">
             <SearchBarAndFilter
               searchTerm={searchTerm}
               setSearchTerm={setSearchTerm}
@@ -166,7 +166,7 @@ export default function AnnouncementsIndex({
 
           <div className="min-h-[400px]">
             {filteredAnnouncements.length === 0 ? (
-              <div className="h-full flex flex-col items-center justify-center text-center p-20 bg-muted/20 rounded-[2.5rem] border-2 border-dashed border-border">
+              <div className="h-full flex flex-col items-center justify-center text-center p-12 md:p-20 bg-muted/20 rounded-3xl md:rounded-[2.5rem] border-2 border-dashed border-border">
                 <Icon icon="ph:megaphone-simple-dashed-bold" className="text-6xl text-muted-foreground/30 mb-4" />
                 <h3 className="text-xl font-black tracking-tight">No updates found</h3>
                 <p className="text-muted-foreground font-medium">Try adjusting your filters or search term.</p>
@@ -183,13 +183,13 @@ export default function AnnouncementsIndex({
         </TabsContent>
 
         <TabsContent value="notifications" className="mt-0 focus-visible:outline-none">
-          <div className="bg-card border border-border rounded-[2.5rem] shadow-xl overflow-hidden">
-            <div className="p-8 border-b border-border flex items-center justify-between">
+          <div className="bg-card border border-border rounded-3xl md:rounded-[2.5rem] shadow-xl overflow-hidden">
+            <div className="p-6 md:p-8 border-b border-border flex items-center justify-between">
               <div className="flex items-center gap-3">
                  <div className="h-10 w-10 rounded-xl bg-accent/10 flex items-center justify-center text-accent border border-accent/20">
                     <Icon icon="ph:bell-simple-bold" className="text-2xl" />
                  </div>
-                 <h3 className="text-xl font-black tracking-tight">Recent Alerts</h3>
+                 <h3 className="text-xl font-black tracking-tight">Recent Notifications</h3>
               </div>
               {unreadCount > 0 && (
                 <Button variant="ghost" onClick={handleMarkAllRead} className="rounded-xl font-black uppercase tracking-widest text-[0.65rem] text-primary hover:bg-primary/10">

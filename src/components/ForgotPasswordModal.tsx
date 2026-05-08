@@ -139,8 +139,8 @@ export function ForgotPasswordModal({ visible, onClose }: ForgotPasswordModalPro
             className="relative w-full max-w-md overflow-hidden rounded-[2.5rem] bg-card border border-border shadow-2xl p-10 space-y-8"
           >
             <div className="space-y-2">
-              <h2 className="text-3xl font-black tracking-tighter">Security Reset</h2>
-              <p className="text-xs font-black uppercase tracking-widest text-muted-foreground">Recover your personnel access</p>
+              <h2 className="text-3xl font-black tracking-tighter">Reset Password</h2>
+              <p className="text-xs font-black uppercase tracking-widest text-muted-foreground">Recover your account access</p>
             </div>
 
             {error && (
@@ -211,7 +211,7 @@ export function ForgotPasswordModal({ visible, onClose }: ForgotPasswordModalPro
                     <Icon icon="ph:spinner-gap-bold" className="text-2xl animate-spin" />
                   ) : (
                     <>
-                      <span>Authorize Access</span>
+                      <span>Verify Code</span>
                       <Icon icon="ph:shield-check-bold" className="text-lg" />
                     </>
                   )}
@@ -223,7 +223,7 @@ export function ForgotPasswordModal({ visible, onClose }: ForgotPasswordModalPro
               <form onSubmit={handlePasswordReset} className="space-y-6">
                 <div className="space-y-4">
                   <div className="space-y-2">
-                    <label className="text-[0.65rem] font-black uppercase tracking-widest ml-2">New Secret Matrix</label>
+                    <label className="text-[0.65rem] font-black uppercase tracking-widest ml-2">New Password</label>
                     <div className="relative">
                       <input
                         type={passwordVisible ? "text" : "password"}
@@ -242,7 +242,7 @@ export function ForgotPasswordModal({ visible, onClose }: ForgotPasswordModalPro
                     </div>
                   </div>
                   <div className="space-y-2">
-                    <label className="text-[0.65rem] font-black uppercase tracking-widest ml-2">Confirm Matrix</label>
+                    <label className="text-[0.65rem] font-black uppercase tracking-widest ml-2">Confirm Password</label>
                     <div className="relative">
                       <input
                         type={confirmPasswordVisible ? "text" : "password"}
@@ -270,7 +270,7 @@ export function ForgotPasswordModal({ visible, onClose }: ForgotPasswordModalPro
                     <Icon icon="ph:spinner-gap-bold" className="text-2xl animate-spin" />
                   ) : (
                     <>
-                      <span>Commit Password</span>
+                      <span>Reset Password</span>
                       <Icon icon="ph:lock-key-bold" className="text-lg" />
                     </>
                   )}

@@ -290,6 +290,22 @@ export default async function handle(req: NextApiRequest, res: NextApiResponse) 
       fs.writeFileSync(filePath, fields.profileImage.buffer);
     }
 
+    // 4. Log Enrollment Protocol
+    await prisma.auditLog.create({
+      data: {
+        action: "CREATE_USER",
+        performedBy: session.user.username,
+        targetUsername: username,
+        userUsername: username,
+        details: JSON.stringify({
+          message: "Personnel enrollment protocol initiated",
+          initialRole: role,
+          initialDepartment: department,
+          timestamp: new Date().toISOString()
+        })
+      }
+    });
+
     await sendEmail(email, username, generatedPassword);
     return res.status(200).json({ username: result.username });
 

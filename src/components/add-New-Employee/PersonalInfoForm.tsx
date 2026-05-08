@@ -34,7 +34,7 @@ export default function PersonalInfoForm() {
     
     const validation = validateFile(file, "image");
     if (validation.error) {
-      sileo.error({ title: "Artifact Rejection", description: validation.error });
+      sileo.error({ title: "File Error", description: validation.error });
       return;
     }
 
@@ -88,10 +88,10 @@ export default function PersonalInfoForm() {
         </div>
 
         <div className="space-y-1.5 text-center md:text-left">
-           <h3 className="text-2xl font-black tracking-tight text-foreground leading-none">{watch("firstName") || "New"} {watch("lastName") || "Personnel"}</h3>
+           <h3 className="text-2xl md:text-3xl font-black tracking-tight text-foreground leading-none">{watch("firstName") || "New"} {watch("lastName") || "Employee"}</h3>
            <p className="text-[0.65rem] font-bold text-muted-foreground uppercase tracking-widest flex items-center gap-2 justify-center md:justify-start">
               <Icon icon="ph:identification-card-bold" className="text-primary text-sm" />
-              Onboarding Protocol Initialized
+              Onboarding Process Initialized
            </p>
         </div>
       </div>
@@ -99,20 +99,20 @@ export default function PersonalInfoForm() {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-10">
         {/* Core Identity Registry */}
         <div className="space-y-6">
-          <FusionSectionHeader icon="ph:identification-badge-bold" title="Core Identity" description="Primary identification artifacts." />
+          <FusionSectionHeader icon="ph:identification-badge-bold" title="Personal Details" description="Basic information about the employee." />
           
-          <div className="grid gap-5">
-            <div className="grid grid-cols-2 gap-5">
+          <div className="grid gap-4 md:gap-5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 md:gap-5">
               <FusionInput label="First Name" {...register("firstName")} error={errors.firstName?.message} required />
               <FusionInput label="Last Name" {...register("lastName")} error={errors.lastName?.message} required />
             </div>
             
-            <div className="grid grid-cols-2 gap-5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 md:gap-5">
               <FusionInput label="Email" type="email" {...register("email")} error={errors.email?.message} required />
               <FusionInput label="Phone" {...register("phoneNumber")} error={errors.phoneNumber?.message} required />
             </div>
 
-            <div className="grid grid-cols-2 gap-5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 md:gap-5">
               <Controller
                 name="gender"
                 control={control}
@@ -143,8 +143,8 @@ export default function PersonalInfoForm() {
         <div className="space-y-6">
           <FusionSectionHeader 
             icon="ph:globe-stand-bold" 
-            title="Localization" 
-            description="Geographic residency protocols." 
+            title="Address Information" 
+            description="Residential and permanent address details." 
             rightElement={(
               <button 
                 type="button"
@@ -154,16 +154,16 @@ export default function PersonalInfoForm() {
                 <div className={cn("h-4 w-4 rounded border flex items-center justify-center transition-all", sameAsResidential ? "bg-primary border-primary text-primary-foreground" : "border-border")}>
                    {sameAsResidential && <Icon icon="ph:check-bold" className="text-[10px]" />}
                 </div>
-                <span className="text-[0.55rem] font-black uppercase tracking-widest text-muted-foreground">Mirror</span>
+                <span className="text-[0.55rem] font-black uppercase tracking-widest text-muted-foreground">Same as residential</span>
               </button>
             )}
           />
 
           <div className="space-y-6">
-             <div className="p-6 rounded-[2rem] bg-muted/30 border border-border/50 space-y-4">
-                <p className="text-[0.6rem] font-black uppercase tracking-widest text-muted-foreground/60 ml-2">Primary Core</p>
-                <div className="grid grid-cols-2 gap-4">
-                   <FusionInput label="Flat/Node" {...register("residentialAddress.flat")} error={errors.residentialAddress?.flat?.message} />
+             <div className="p-4 md:p-6 rounded-2xl md:rounded-[2rem] bg-muted/30 border border-border/50 space-y-4">
+                <p className="text-[0.6rem] font-black uppercase tracking-widest text-muted-foreground/60 ml-2">Current Address</p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 md:gap-4">
+                   <FusionInput label="Flat / House No" {...register("residentialAddress.flat")} error={errors.residentialAddress?.flat?.message} />
                    <FusionInput label="Street" {...register("residentialAddress.street")} error={errors.residentialAddress?.street?.message} />
                    <FusionInput label="City" {...register("residentialAddress.city")} error={errors.residentialAddress?.city?.message} />
                    <FusionInput label="District" {...register("residentialAddress.district")} error={errors.residentialAddress?.district?.message} />
@@ -173,10 +173,10 @@ export default function PersonalInfoForm() {
              </div>
 
              {!sameAsResidential && (
-               <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="p-6 rounded-[2rem] bg-card border border-border space-y-4">
-                  <p className="text-[0.6rem] font-black uppercase tracking-widest text-muted-foreground/60 ml-2">Permanent Matrix</p>
-                  <div className="grid grid-cols-2 gap-4">
-                     <FusionInput label="Flat/Node" {...register("permanentAddress.flat")} />
+               <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="p-4 md:p-6 rounded-2xl md:rounded-[2rem] bg-card border border-border space-y-4">
+                  <p className="text-[0.6rem] font-black uppercase tracking-widest text-muted-foreground/60 ml-2">Permanent Address</p>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 md:gap-4">
+                     <FusionInput label="Flat / House No" {...register("permanentAddress.flat")} />
                      <FusionInput label="Street" {...register("permanentAddress.street")} />
                      <FusionInput label="City" {...register("permanentAddress.city")} />
                      <FusionInput label="District" {...register("permanentAddress.district")} />
@@ -192,13 +192,13 @@ export default function PersonalInfoForm() {
       {/* Emergency Registry */}
       <div className="space-y-6">
         <div className="flex items-center justify-between">
-          <FusionSectionHeader icon="ph:shield-warning-bold" title="Emergency Protocols" description="Crisis contact synchronization." />
+          <FusionSectionHeader icon="ph:shield-warning-bold" title="Emergency Contacts" description="Contact details for emergencies." />
           <Button 
             type="button" 
             onClick={() => append({ name: "", relationship: "", phoneNumber: "", email: "" })}
-            className="h-9 px-5 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 font-black uppercase tracking-widest text-[0.55rem] flex items-center gap-2"
+            className="h-9 px-4 md:px-5 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 font-black uppercase tracking-widest text-[0.55rem] flex items-center gap-2"
           >
-            <Icon icon="ph:plus-bold" /> Initialize Contact
+            <Icon icon="ph:plus-bold" /> <span className="hidden sm:inline">Add Contact</span><span className="sm:hidden">Add</span>
           </Button>
         </div>
 
@@ -231,7 +231,7 @@ export default function PersonalInfoForm() {
           </AnimatePresence>
           {!emergencyFields.length && (
             <div className="col-span-full py-10 text-center rounded-[2rem] border border-dashed border-border/50 bg-muted/20">
-               <p className="text-[0.6rem] font-black uppercase tracking-widest text-muted-foreground/30">No emergency artifacts discovered</p>
+               <p className="text-[0.6rem] font-black uppercase tracking-widest text-muted-foreground/30">No emergency contacts added yet</p>
             </div>
           )}
         </div>

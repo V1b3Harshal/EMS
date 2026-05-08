@@ -41,7 +41,7 @@ export default function UserDocuments({ user, documents }: Props) {
           const data = await response.json();
           setDocumentList((prev) => [data.artifact, ...prev]);
         } else {
-          throw new Error("Registry synchronization failure");
+          throw new Error("Document upload failed");
         }
       } catch (error: any) {
         setUploadError(error.message);
@@ -64,26 +64,26 @@ export default function UserDocuments({ user, documents }: Props) {
         setDocumentList((prev) => prev.filter((doc) => doc.id !== docId));
       }
     } catch (error) {
-      console.error("Registry purge failure:", error);
+      console.error("Document deletion failed:", error);
     }
   };
 
   return (
     <div className="space-y-6">
       <Head>
-        <title>EMS | Registry for {user.firstName}</title>
+        <title>EMS | Documents for {user.firstName}</title>
       </Head>
       <BackButton />
       
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
         <div>
-          <h1 className="text-4xl font-black tracking-tighter">Registry Management</h1>
-          <p className="text-muted-foreground font-medium italic">Personnel artifacts for {user.firstName} {user.lastName}</p>
+          <h1 className="text-4xl font-black tracking-tighter">Document Management</h1>
+          <p className="text-muted-foreground font-medium italic">Employee documents for {user.firstName} {user.lastName}</p>
         </div>
         
         <label className="group relative flex items-center gap-2 bg-primary text-primary-foreground px-6 py-3 rounded-2xl font-black uppercase tracking-widest text-xs cursor-pointer hover:scale-105 active:scale-95 transition-all shadow-lg shadow-primary/20">
           <Icon icon={uploading ? "ph:spinner-gap-bold" : "ph:plus-bold"} className={uploading ? "animate-spin" : ""} />
-          {uploading ? "Syncing..." : "Deposit Artifact"}
+          {uploading ? "Uploading..." : "Upload Document"}
           <input type="file" className="hidden" onChange={handleFileUpload} disabled={uploading} />
         </label>
       </div>
@@ -99,7 +99,7 @@ export default function UserDocuments({ user, documents }: Props) {
         {documentList.length === 0 ? (
           <div className="flex flex-col items-center justify-center p-20 bg-muted/20 rounded-[2.5rem] border-2 border-dashed border-border opacity-50">
             <Icon icon="ph:archive-tray-light" className="text-6xl mb-4" />
-            <p className="font-bold text-sm uppercase tracking-widest">Registry Vault Empty</p>
+            <p className="font-bold text-sm uppercase tracking-widest">No Documents Found</p>
           </div>
         ) : (
           <AnimatePresence mode="popLayout">
@@ -132,7 +132,7 @@ export default function UserDocuments({ user, documents }: Props) {
                 <div className="flex items-center gap-2">
                   <Button variant="secondary" size="sm" className="rounded-xl font-black h-10 px-4" onClick={() => handleDownload(doc.id)}>
                     <Icon icon="ph:download-simple-bold" className="mr-2" />
-                    Extract
+                    Download
                   </Button>
                   <Button variant="ghost" size="sm" className="rounded-xl font-black h-10 w-10 p-0 text-destructive hover:bg-destructive/10" onClick={() => handleDelete(doc.id)}>
                     <Icon icon="ph:trash-bold" />
@@ -148,7 +148,7 @@ export default function UserDocuments({ user, documents }: Props) {
 }
 
 export const getServerSideProps: GetServerSideProps = async (context) => {
-  const userFromProxy = await getProxyUser(context.req);
+  const userFromProxy = await getProxyUser(context.req, context.res);
   if (!userFromProxy || (userFromProxy.role !== "HR" && userFromProxy.role !== "ADMIN")) {
     return { redirect: { destination: "/unauthorized", permanent: false } };
   }

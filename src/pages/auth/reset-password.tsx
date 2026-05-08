@@ -62,7 +62,7 @@ export default function ResetPassword() {
   return (
     <>
       <Head>
-        <title>Identity Reset • EMS</title>
+        <title>Password Reset • EMS</title>
       </Head>
       <div className="min-h-screen w-full flex items-center justify-center bg-[#0a0a0a] relative overflow-hidden font-sans">
         {/* Abstract Background Elements */}
@@ -80,8 +80,8 @@ export default function ResetPassword() {
                 <Icon icon="ph:shield-star-bold" className="text-4xl text-white" />
               </div>
               <div className="space-y-2">
-                <h1 className="text-4xl font-black tracking-tighter text-white">Identity Reset</h1>
-                <p className="text-[0.65rem] font-black uppercase tracking-[0.3em] text-muted-foreground">Initialize your secure access matrix</p>
+                <h1 className="text-4xl font-black tracking-tighter text-white">Password Reset</h1>
+                <p className="text-[0.65rem] font-black uppercase tracking-[0.3em] text-muted-foreground">Create your new password</p>
               </div>
             </div>
 
@@ -99,7 +99,7 @@ export default function ResetPassword() {
             <form onSubmit={handleSubmit} className="space-y-6">
               <div className="space-y-5">
                 <div className="space-y-2">
-                  <label htmlFor="password" title="New Password" className="text-[0.6rem] font-black uppercase tracking-[0.2em] text-muted-foreground ml-2">Secure Passkey</label>
+                  <label htmlFor="password" title="New Password" className="text-[0.6rem] font-black uppercase tracking-[0.2em] text-muted-foreground ml-2">New Password</label>
                   <div className="relative">
                     <input
                       type={passwordVisible ? "text" : "password"}
@@ -107,7 +107,7 @@ export default function ResetPassword() {
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       required
-                      placeholder="Enter new passkey"
+                      placeholder="Enter new password"
                       className="w-full h-16 rounded-2xl bg-white/5 border border-white/10 px-6 text-white font-medium focus:ring-2 focus:ring-primary/40 outline-none transition-all placeholder:text-white/20"
                     />
                     <button 
@@ -121,14 +121,14 @@ export default function ResetPassword() {
                 </div>
 
                 <div className="space-y-2">
-                  <label htmlFor="confirmPassword" title="Confirm Password" className="text-[0.6rem] font-black uppercase tracking-[0.2em] text-muted-foreground ml-2">Verify Passkey</label>
+                  <label htmlFor="confirmPassword" title="Confirm Password" className="text-[0.6rem] font-black uppercase tracking-[0.2em] text-muted-foreground ml-2">Confirm Password</label>
                   <input
                     type="password"
                     id="confirmPassword"
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
                     required
-                    placeholder="Repeat passkey"
+                    placeholder="Repeat password"
                     className="w-full h-16 rounded-2xl bg-white/5 border border-white/10 px-6 text-white font-medium focus:ring-2 focus:ring-primary/40 outline-none transition-all placeholder:text-white/20"
                   />
                 </div>
@@ -145,7 +145,7 @@ export default function ResetPassword() {
                     <Icon icon="ph:spinner-gap-bold" className="text-2xl animate-spin" />
                   ) : (
                     <>
-                      <span>Finalize Identity</span>
+                      <span>Update Password</span>
                       <Icon icon="ph:arrow-right-bold" className="text-lg" />
                     </>
                   )}

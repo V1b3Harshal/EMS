@@ -79,25 +79,25 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
     if (session?.user.role === "ADMIN") {
       baseItems.push({
-        category: "Administration",
+        category: "Admin Settings",
         items: [
           { url: "/add-New-Employee", title: "New Employee", icon: "ph:user-plus-bold" },
           { url: "/manage/users", title: "User Directory", icon: "ph:users-three-bold" },
           { url: "/hr/attendance", title: "Team Attendance", icon: "ph:calendar-plus-bold" },
-          { url: "/activity", title: "System Logs", icon: "ph:clock-clockwise-bold" },
+          { url: "/activity", title: "Activity Logs", icon: "ph:clock-clockwise-bold" },
         ],
       });
     }
 
     if (session?.user.role === "HR") {
       baseItems.push({
-        category: "HR Operations",
+        category: "HR Tools",
         items: [
           { url: "/manage/users", title: "User Directory", icon: "ph:users-three-bold" },
           { url: "/hr/attendance", title: "Team Attendance", icon: "ph:calendar-plus-bold" },
           { url: "/manage/tickets", title: "Resolve Tickets", icon: "ph:ticket-bold" },
-          { url: "/hr/documents", title: "Review Docs", icon: "ph:files-duotone" },
-          { url: "/manage/documents", title: "Upload Portal", icon: "ph:upload-simple-bold" },
+          { url: "/hr/documents", title: "Verify Documents", icon: "ph:files-duotone" },
+          { url: "/manage/documents", title: "Upload Center", icon: "ph:upload-simple-bold" },
           { url: "/manage/leave", title: "Approve Leaves", icon: "ph:airplane-takeoff-bold" },
         ],
       });
@@ -113,6 +113,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         { url: "/documents", title: "My Documents", icon: "ph:file-text-bold" },
         { url: "/hr/submit", title: "Verification", icon: "ph:shield-check-bold" },
         { url: "/help", title: "Support Tickets", icon: "ph:chats-circle-bold" },
+        { url: "/settings", title: "Settings", icon: "ph:gear-six-bold" },
       ],
     });
 
@@ -197,7 +198,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                   <span className="font-black text-2xl tracking-tighter leading-none">HPrime</span>
                   <span className="font-black text-2xl tracking-tighter leading-none text-primary/40">EMS</span>
                 </div>
-                <span className="text-[0.6rem] font-black uppercase tracking-[0.3em] text-primary/60 mt-1">Intelligence Hub</span>
+                <span className="text-[0.6rem] font-black uppercase tracking-[0.3em] text-primary/60 mt-1">Employee Portal</span>
               </div>
             </Link>
           </div>
@@ -280,8 +281,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             </nav>
           </ScrollArea>
 
-          {/* USER FOOTER */}
-          <div className="p-6 mt-auto">
+          {/* USER FOOTER - Desktop Only */}
+          <div className="p-6 mt-auto hidden lg:block">
             <div className="bg-sidebar-accent/50 rounded-[2rem] p-6 border border-sidebar-border backdrop-blur-md group hover:border-primary/20 transition-all duration-500">
               <div className="flex items-center space-x-4">
                 <div className="relative h-14 w-14 shrink-0 flex items-center justify-center bg-sidebar-accent rounded-2xl ring-2 ring-primary/10 shadow-lg group-hover:scale-105 transition-transform duration-500 overflow-hidden">
@@ -302,7 +303,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                 className="mt-6 w-full flex items-center justify-center px-4 py-3 rounded-2xl bg-destructive/5 hover:bg-destructive text-destructive hover:text-destructive-foreground text-[0.65rem] font-black uppercase tracking-widest transition-all duration-300 border border-destructive/10"
               >
                 <Icon icon="ph:sign-out-bold" className="mr-2 text-lg" />
-                Disconnect
+                Sign Out
               </button>
             </div>
           </div>
@@ -332,8 +333,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               </div>
             </div>
 
-            <div className="flex items-center space-x-3">
-               <button onClick={() => setCommandOpen(true)} className="h-10 w-10 rounded-xl bg-muted/50 flex items-center justify-center text-muted-foreground border border-border">
+            <div className="flex items-center space-x-2 md:space-x-3">
+               <button onClick={() => setCommandOpen(true)} className="h-10 w-10 rounded-xl bg-muted/50 flex items-center justify-center text-muted-foreground border border-border active:scale-95 transition-all">
                   <Icon icon="ph:magnifying-glass-bold" className="text-xl" />
                </button>
                <div className="h-10 w-10 rounded-xl bg-primary/10 flex items-center justify-center overflow-hidden ring-2 ring-primary/20">
@@ -343,6 +344,13 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                      <Icon icon="ph:user-bold" className="text-lg text-primary/40" />
                   )}
                </div>
+               <button 
+                 onClick={handleSignOut}
+                 className="h-10 w-10 rounded-xl bg-destructive/10 flex items-center justify-center text-destructive border border-destructive/20 active:scale-95 transition-all"
+                 title="Sign Out"
+               >
+                 <Icon icon="ph:sign-out-bold" className="text-xl" />
+               </button>
             </div>
           </header>
 

@@ -49,10 +49,10 @@ const EmployeeAttendanceCard: React.FC = () => {
   if (!session || session.user.role !== "EMPLOYEE") return null;
 
   return (
-    <Card className="overflow-hidden border border-border bg-card/40 backdrop-blur-xl rounded-[2.5rem] shadow-2xl flex flex-col min-h-[500px]">
-      <CardHeader className="flex flex-row items-center justify-between p-8 pb-6">
+    <Card className="overflow-hidden border border-border bg-card/40 backdrop-blur-xl rounded-3xl md:rounded-[2.5rem] shadow-2xl flex flex-col min-h-[500px]">
+      <CardHeader className="flex flex-row items-center justify-between p-6 md:p-8 pb-4 md:pb-6">
         <div className="space-y-1">
-          <CardTitle className="text-xl font-black tracking-tighter">My Presence</CardTitle>
+          <CardTitle className="text-xl font-black tracking-tighter">My Attendance</CardTitle>
           <p className="text-[0.6rem] font-black text-muted-foreground uppercase tracking-widest">Recent session history</p>
         </div>
         <Link href="/attendance">
@@ -62,7 +62,7 @@ const EmployeeAttendanceCard: React.FC = () => {
         </Link>
       </CardHeader>
       
-      <CardContent className="flex-1 p-8 pt-0 flex flex-col">
+      <CardContent className="flex-1 p-6 md:p-8 pt-0 flex flex-col">
         {isLoading ? (
           <div className="space-y-4">
             {[1, 2, 3].map((i) => (
@@ -121,8 +121,8 @@ const EmployeeAttendanceCard: React.FC = () => {
 
         <div className="mt-auto pt-8">
            <Link href="/attendance">
-             <Button variant="secondary" className="w-full rounded-2xl h-12 text-xs font-black uppercase tracking-[0.2em] bg-muted/50 hover:bg-primary hover:text-primary-foreground transition-all">
-               View Attendance Matrix
+            <Button variant="secondary" className="w-full rounded-2xl h-12 text-xs font-black uppercase tracking-[0.2em] bg-muted/50 hover:bg-primary hover:text-primary-foreground transition-all">
+               View Full History
              </Button>
            </Link>
         </div>

@@ -78,7 +78,7 @@ export default function PasswordUpdate({ user }: Props) {
   return (
     <div className="min-h-screen bg-muted/5 py-20 px-6 animate-in fade-in duration-1000">
       <Head>
-        <title>Security Protocol | EMS</title>
+        <title>Security Settings | EMS</title>
       </Head>
 
       <AnimatePresence>
@@ -88,9 +88,9 @@ export default function PasswordUpdate({ user }: Props) {
                <div className="h-24 w-24 rounded-[2.5rem] bg-emerald-500/10 flex items-center justify-center text-emerald-500 mx-auto">
                   <Icon icon="ph:shield-check-bold" className="text-5xl animate-pulse" />
                </div>
-               <h2 className="text-3xl font-black tracking-tighter">Protocol Synchronized</h2>
+               <h2 className="text-3xl font-black tracking-tighter">Password Updated</h2>
                <p className="text-sm font-bold text-muted-foreground uppercase tracking-widest leading-relaxed">
-                  Your security credentials have been updated. Initiating system logout for re-authentication...
+                  Your security credentials have been updated. Logging out...
                </p>
             </motion.div>
           </motion.div>
@@ -100,7 +100,7 @@ export default function PasswordUpdate({ user }: Props) {
       <div className="max-w-2xl mx-auto space-y-10">
          <Button variant="ghost" onClick={() => router.push("/settings")} className="h-14 px-6 rounded-2xl font-black uppercase tracking-widest text-[0.65rem] group">
             <Icon icon="ph:arrow-left-bold" className="mr-2 text-lg group-hover:-translate-x-1 transition-transform" />
-            Abort & Return
+            Cancel
          </Button>
 
          <Card className="rounded-[4rem] border-border bg-card shadow-2xl overflow-hidden relative">
@@ -108,8 +108,8 @@ export default function PasswordUpdate({ user }: Props) {
             <CardHeader className="p-12 pb-6">
                <div className="flex items-center justify-between">
                   <div className="space-y-1">
-                     <CardTitle className="text-4xl font-black tracking-tighter">Security Matrix</CardTitle>
-                     <CardDescription className="text-[0.65rem] font-black uppercase tracking-[0.2em]">Credential Rotation Protocol</CardDescription>
+                     <CardTitle className="text-4xl font-black tracking-tighter">Security Settings</CardTitle>
+                     <CardDescription className="text-[0.65rem] font-black uppercase tracking-[0.2em]">Change Your Password</CardDescription>
                   </div>
                   <div className="h-16 w-16 rounded-2xl bg-primary/10 flex items-center justify-center text-primary border border-primary/20">
                      <Icon icon="ph:lock-key-bold" className="text-3xl" />
@@ -119,7 +119,7 @@ export default function PasswordUpdate({ user }: Props) {
             <CardContent className="p-12 pt-0 space-y-10">
                <form onSubmit={handleUpdate} className="space-y-8">
                   <div className="space-y-3">
-                     <Label className="text-[0.65rem] font-black uppercase tracking-widest ml-2">Assigned Personnel</Label>
+                     <Label className="text-[0.65rem] font-black uppercase tracking-widest ml-2">Employee</Label>
                      <div className="p-5 rounded-[2rem] bg-muted/5 border border-border flex items-center gap-4">
                         <div className="h-10 w-10 rounded-xl bg-muted flex items-center justify-center text-primary font-black uppercase tracking-tighter">
                            {user?.firstName?.[0]}{user?.lastName?.[0]}
@@ -133,14 +133,14 @@ export default function PasswordUpdate({ user }: Props) {
 
                   <div className="space-y-4">
                      <div className="space-y-2">
-                        <Label className="text-[0.65rem] font-black uppercase tracking-widest ml-2">New Security Key</Label>
+                        <Label className="text-[0.65rem] font-black uppercase tracking-widest ml-2">New Password</Label>
                         <div className="relative">
                            <Input 
                              type={showPassword ? "text" : "password"} 
                              value={password} 
                              onChange={(e) => setPassword(e.target.value)} 
                              className="h-16 rounded-[1.5rem] bg-muted/5 border-border px-6 pr-14" 
-                             placeholder="Enter high-entropy key..."
+                             placeholder="Enter a strong password..."
                            />
                            <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute right-6 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-primary transition-colors">
                               <Icon icon={showPassword ? "ph:eye-slash-bold" : "ph:eye-bold"} className="text-xl" />
@@ -158,7 +158,7 @@ export default function PasswordUpdate({ user }: Props) {
                      </div>
 
                      <div className="space-y-2">
-                        <Label className="text-[0.65rem] font-black uppercase tracking-widest ml-2">Confirm Protocol Key</Label>
+                        <Label className="text-[0.65rem] font-black uppercase tracking-widest ml-2">Confirm New Password</Label>
                         <Input 
                           type="password" 
                           value={confirmPassword} 
@@ -183,7 +183,7 @@ export default function PasswordUpdate({ user }: Props) {
                           <Icon icon="ph:spinner-gap-bold" className="animate-spin text-2xl" />
                         ) : (
                           <>
-                             <span>Commit Security Update</span>
+                             <span>Update Password</span>
                              <Icon icon="ph:shield-plus-bold" className="text-xl group-hover:scale-110 transition-transform" />
                           </>
                         )}
@@ -196,7 +196,7 @@ export default function PasswordUpdate({ user }: Props) {
 
          <div className="text-center">
             <p className="text-[0.6rem] font-black text-muted-foreground uppercase tracking-[0.3em]">
-               System Security Protocol v4.2.1 • Cryptographic Enforcement Active
+               System Security • Active Status
             </p>
          </div>
       </div>

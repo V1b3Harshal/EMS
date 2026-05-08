@@ -16,14 +16,14 @@ export default function JobDetailsForm() {
     <div className="space-y-10">
       <FusionSectionHeader
         icon="ph:briefcase-bold"
-        title="Assignment Matrix"
-        description="Operational role & structural positioning"
+        title="Job Details"
+        description="Department, position, and employment type."
       />
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-x-10 gap-y-8">
         <Controller name="department" control={control} render={({ field }) => (
           <FusionSelect
-            label="Functional Department"
+            label="Department"
             required
             value={field.value ?? ""}
             onValueChange={field.onChange}
@@ -34,7 +34,7 @@ export default function JobDetailsForm() {
 
         <Controller name="position" control={control} render={({ field }) => (
           <FusionSelect
-            label="Strategic Position"
+            label="Job Position"
             required
             value={field.value ?? ""}
             onValueChange={field.onChange}
@@ -49,7 +49,7 @@ export default function JobDetailsForm() {
 
         <Controller name="role" control={control} render={({ field }) => (
           <FusionSelect
-            label="System Privilege Role"
+            label="User Role"
             required
             value={field.value ?? ""}
             onValueChange={field.onChange}
@@ -64,7 +64,7 @@ export default function JobDetailsForm() {
 
         <Controller name="workLocation" control={control} render={({ field }) => (
           <FusionSelect
-            label="Physical Work Location"
+            label="Work Location"
             required
             value={field.value ?? ""}
             onValueChange={field.onChange}
@@ -80,7 +80,7 @@ export default function JobDetailsForm() {
 
         <Controller name="employmentType" control={control} render={({ field }) => (
           <FusionSelect
-            label="Contractual Engagement"
+            label="Employment Type"
             required
             value={field.value ?? ""}
             onValueChange={field.onChange}
@@ -95,7 +95,7 @@ export default function JobDetailsForm() {
         )} />
 
         <FusionInput
-          label="Activation Date (Joining)"
+          label="Joining Date"
           required
           type="date"
           {...register("joiningDate")}

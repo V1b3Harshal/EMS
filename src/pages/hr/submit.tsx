@@ -101,36 +101,36 @@ export default function SubmitDocument() {
   return (
     <div className="space-y-10 animate-in fade-in duration-700">
       <Head>
-        <title>EMS | Credential Verification</title>
+        <title>EMS | Identity Documents</title>
       </Head>
 
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
-        <div>
-          <h1 className="text-4xl font-black tracking-tighter">Credential Verification</h1>
-          <p className="text-muted-foreground font-medium uppercase tracking-[0.2em] text-[0.7rem] mt-1">Submit documents for identity & background clearance</p>
-        </div>
+        <motion.div initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }}>
+          <h1 className="text-3xl md:text-5xl lg:text-7xl font-black tracking-tighter leading-[0.9]">Personnel <span className="text-muted-foreground/30">Documents</span></h1>
+          <p className="text-muted-foreground font-black uppercase tracking-[0.2em] text-[0.6rem] md:text-[0.7rem] mt-3">Submit identity and background records for review</p>
+        </motion.div>
         <div className="flex items-center gap-4 px-6 py-3 rounded-2xl bg-primary/5 border border-primary/20">
            <div className="h-10 w-10 rounded-xl bg-primary flex items-center justify-center text-primary-foreground">
               <Icon icon="ph:shield-check-bold" className="text-2xl" />
            </div>
            <div>
-              <p className="text-[0.65rem] font-black uppercase text-primary tracking-widest">Security Status</p>
-              <p className="text-sm font-bold">Active Protocol</p>
+              <p className="text-[0.65rem] font-black uppercase text-primary tracking-widest">Compliance Status</p>
+              <p className="text-sm font-bold">In Review</p>
            </div>
         </div>
       </div>
 
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-8 items-start">
         {/* Upload Portal */}
-        <Card className="xl:col-span-4 rounded-[3rem] border-border bg-card shadow-2xl overflow-hidden sticky top-8">
-           <CardHeader className="p-10 pb-6 text-center">
+        <Card className="xl:col-span-4 rounded-[2rem] md:rounded-[3rem] border-border bg-card shadow-2xl overflow-hidden sticky top-8">
+           <CardHeader className="p-6 md:p-10 pb-4 md:pb-6 text-center">
               <div className="mx-auto h-20 w-20 rounded-[2.5rem] bg-muted/50 border-2 border-dashed border-border flex items-center justify-center text-muted-foreground mb-6 group-hover:border-primary/50 transition-all">
                  <Icon icon="ph:cloud-arrow-up-bold" className="text-4xl" />
               </div>
-              <CardTitle className="text-2xl font-black tracking-tighter">Submit Evidence</CardTitle>
+              <CardTitle className="text-xl md:text-2xl font-black tracking-tighter">Upload Document</CardTitle>
               <CardDescription className="text-xs font-bold uppercase tracking-widest mt-2">Support PDF, DOCX (Max 15MB)</CardDescription>
            </CardHeader>
-           <CardContent className="p-10 pt-0">
+           <CardContent className="p-6 md:p-10 pt-0">
               <form onSubmit={handleSubmit} className="space-y-6">
                  <div className="relative group">
                     <input type="file" accept=".pdf,.doc,.docx" onChange={handleFileChange} className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10" />
@@ -175,10 +175,10 @@ export default function SubmitDocument() {
         </Card>
 
         {/* Audit Trail */}
-        <Card className="xl:col-span-8 rounded-[3rem] border-border bg-card shadow-2xl overflow-hidden">
+        <Card className="xl:col-span-8 rounded-[2rem] md:rounded-[3rem] border-border bg-card shadow-2xl overflow-hidden">
            <CardHeader className="p-10 border-b border-border bg-muted/5 flex flex-row items-center justify-between">
               <div>
-                <CardTitle className="text-xl font-black tracking-tight">Submission Audit Trail</CardTitle>
+                <CardTitle className="text-xl font-black tracking-tight">Submission History</CardTitle>
                 <p className="text-[0.6rem] font-black text-muted-foreground uppercase tracking-widest mt-1">Live tracking of your credentials</p>
               </div>
               <Button variant="ghost" size="icon" onClick={fetchDocuments} className="rounded-xl hover:bg-primary/10 text-primary">
@@ -247,7 +247,7 @@ export default function SubmitDocument() {
               
               {totalPages > 1 && (
                 <div className="p-8 flex items-center justify-between border-t border-border">
-                   <p className="text-[0.6rem] font-black uppercase tracking-widest text-muted-foreground">Trace Data {page} / {totalPages}</p>
+                   <p className="text-[0.6rem] md:text-[0.65rem] font-black uppercase tracking-widest text-muted-foreground">Page {page} / {totalPages}</p>
                    <div className="flex items-center gap-2">
                       <Button variant="ghost" className="rounded-xl h-9 px-4 font-black text-[0.6rem] uppercase tracking-widest" disabled={page === 1} onClick={() => setPage(p => p - 1)}>Prev</Button>
                       <Button variant="ghost" className="rounded-xl h-9 px-4 font-black text-[0.6rem] uppercase tracking-widest" disabled={page === totalPages} onClick={() => setPage(p => p + 1)}>Next</Button>
